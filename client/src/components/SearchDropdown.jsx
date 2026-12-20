@@ -1,28 +1,15 @@
 import { useSelector, useDispatch } from 'react-redux';
 import { useEffect, useRef } from 'react';
-import { setDropdownOpen } from '../store/slices/searchSlice';
-
-const categoryColors = {
-  class: 'chip-purple',
-  stream: 'chip-cyan',
-  subject: 'chip-green',
-  branch: 'chip-amber',
-  job: 'chip-cyan',
-  skill: 'chip-green',
-};
-
-const categoryIcons = {
-  class: '🏫',
-  stream: '🌊',
-  subject: '📖',
-  branch: '🎓',
-  job: '💼',
-  skill: '⚡',
-};
+import { ChevronRight, Loader2, SearchX, Sparkles, TriangleAlert } from 'lucide-react';
+import { searchNodes, setDropdownOpen } from '../store/slices/searchSlice';
+import { CategoryBadge, CategoryIcon } from './Category';
+import Button from './ui/Button';
+import Card from './ui/Card';
 
 export default function SearchDropdown({ onSelect }) {
   const dispatch = useDispatch();
-  const { results, dropdownOpen, loading, error } = useSelector((s) => s.search);
+  const { results, dropdownOpen, loading, generating, generated, error, query } =
+    useSelector((s) => s.search);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -37,61 +24,104 @@ export default function SearchDropdown({ onSelect }) {
 
   if (!dropdownOpen) return null;
 
+  const trimmedQuery = query.trim();
+  const canGenerate = trimmedQuery.length >= 2 && !loading && results.length < 3;
+
+  const handleGenerate = () => {
+    if (!canGenerate) return;
+    dispatch(searchNodes({ query: trimmedQuery, generate: true }));
+  };
+
   return (
-    <div
+    <Card
       ref={dropdownRef}
-      className="absolute top-full left-0 right-0 mt-2 z-50 card shadow-2xl shadow-black/50 overflow-hidden animate-fade-in-up"
+      variant="elevated"
+      className="animate-fade-in-up absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden shadow-raised"
     >
       {loading && (
-        <div className="p-4 flex items-center gap-3 text-slate-400">
-          <div className="w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm">Searching...</span>
+        <div className="flex items-center gap-3 p-4 text-text-secondary" role="status">
+          <Loader2 className="h-4 w-4 animate-spin text-coral" aria-hidden="true" />
+          <span className="text-sm">
+            {generating ? 'Generating AI suggestions...' : 'Searching saved paths...'}
+          </span>
+        </div>
+      )}
+
+      {!loading && error && results.length > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2 border-b border-warning/20 bg-warning/10 px-4 py-2.5 text-xs text-warning"
+        >
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{error} Saved matches are still shown below.</span>
         </div>
       )}
 
       {!loading && results.length === 0 && (
         <div className="p-6 text-center">
-          <div className="text-2xl mb-2">🔍</div>
-          <p className="text-slate-400 text-sm">{error || 'No results found. Try a different term.'}</p>
+          <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-lg border border-border bg-surface text-text-muted">
+            <SearchX className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <p className="text-body-sm text-text-secondary">
+            {error || 'No saved matches found. Try a different term or generate suggestions.'}
+          </p>
         </div>
       )}
 
       {!loading && results.length > 0 && (
-        <div className="max-h-80 overflow-y-auto divide-y divide-cyan-900/30">
+        <div className="max-h-80 divide-y divide-border overflow-y-auto">
           {results.map((node) => (
             <button
               key={node._id}
+              type="button"
               onClick={() => onSelect(node)}
-              className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-cyan-400/5 transition-colors group"
+              className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-crimson/[0.06] focus-visible:bg-crimson/10 focus-visible:outline-none"
               id={`search-result-${node._id}`}
             >
-              <span className="text-xl flex-shrink-0">{node.icon || categoryIcons[node.category] || '📌'}</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-white font-semibold text-sm group-hover:text-cyan-400 transition-colors">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-surface text-coral">
+                <CategoryIcon
+                  node={node}
+                  className="h-4 w-4"
+                  emojiClassName="text-lg"
+                />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-text-primary transition-colors group-hover:text-coral">
                     {node.label}
                   </span>
-                  <span className={`chip ${categoryColors[node.category] || 'chip-cyan'} text-[10px] py-0.5 px-2`}>
-                    {node.category}
-                  </span>
+                  <CategoryBadge category={node.category} />
                 </div>
                 {node.description && (
-                  <p className="text-slate-500 text-xs mt-0.5 truncate">{node.description}</p>
+                  <p className="mt-0.5 truncate text-xs text-text-muted">{node.description}</p>
                 )}
               </div>
-              <svg className="w-4 h-4 text-slate-600 group-hover:text-cyan-400 transition-colors flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-text-muted transition-colors group-hover:text-coral"
+                aria-hidden="true"
+              />
             </button>
           ))}
         </div>
       )}
 
-      <div className="px-4 py-2 border-t border-cyan-900/30 bg-cyan-400/5">
-        <p className="text-[11px] text-slate-500">
-          {results.length} result{results.length !== 1 ? 's' : ''} · Click any to start your career tree
+      <div className="flex items-center justify-between gap-3 border-t border-border bg-surface-raised/60 px-4 py-2">
+        <p className="text-[11px] text-text-muted">
+          {results.length} result{results.length !== 1 ? 's' : ''}
+          {generated ? ' · AI suggestions' : ' · Click any to start your career tree'}
         </p>
+        {canGenerate && (
+          <Button
+            type="button"
+            variant="accent"
+            size="xs"
+            onClick={handleGenerate}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            {error ? 'Retry AI generation' : 'Generate with AI'}
+          </Button>
+        )}
       </div>
-    </div>
+    </Card>
   );
 }

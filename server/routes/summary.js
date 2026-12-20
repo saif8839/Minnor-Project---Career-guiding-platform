@@ -2,6 +2,8 @@ const router = require('express').Router();
 const Node = require('../models/Node');
 const Summary = require('../models/Summary');
 const { generatePathSummary } = require('../utils/ai');
+const { validateReport } = require('../utils/aiOutput');
+const { AIRequestError } = require('../utils/aiRequest');
 const { optionalAuth } = require('../middleware/authMiddleware');
 const { limitGeneration } = require('../middleware/rateLimits');
 const { isObjectId, validateFields, ValidationError } = require('../utils/validation');
@@ -15,7 +17,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
   }
   const ids = nodeIds.map(id => id.toLowerCase());
   if (new Set(ids).size !== ids.length) throw new ValidationError('Path contains a repeated node.', 'INVALID_PATH');
-  const nodes = await Node.find({ _id: { $in: ids } });
+  const nodes = await Node.find({ _id: { $in: ids } }).select('label category description parentId').lean();
   if (nodes.length !== ids.length) {
     return res.status(404).json({ error: 'A path node was not found.', code: 'NODE_NOT_FOUND' });
   }
@@ -30,10 +32,12 @@ router.post('/', optionalAuth, async (req, res, next) => {
   const ordered = res.locals.path;
   const pathLabel = ordered.map(n => n.label).join(' → ');
   let report;
+  let fallback;
   try {
-    report = await generatePathSummary(ordered);
-  } catch {
-    console.warn('AI summary unavailable; using the existing static fallback.');
+    const key = JSON.stringify(ordered.map(n => [n._id, n.label, n.category, n.description]));
+    report = await req.app.locals.generate(`summary:${key}`, async () => validateReport(await generatePathSummary(ordered)));
+  } catch (error) {
+    fallback = error instanceof AIRequestError ? error.code : 'AI_UNAVAILABLE';
     report = { outcomes: generateOutcomes(ordered.at(-1)), advice: generateAdvice(ordered), estimatedTimeline: generateTimeline(ordered) };
   }
   const { outcomes, advice, estimatedTimeline } = report;
@@ -41,7 +45,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
     userId: req.user?._id ?? null, nodePath: ordered.map(node => node._id),
     pathLabel, outcomes, advice, estimatedTimeline,
   });
-  res.json({ pathLabel, careerOutcomes: outcomes, advice, estimatedTimeline, summaryId: summary._id });
+  res.json({ pathLabel, careerOutcomes: outcomes, advice, estimatedTimeline, summaryId: summary._id, ...(fallback && { fallback }) });
 });
 
 function generateOutcomes(node) {

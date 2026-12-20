@@ -55,8 +55,13 @@ with development values, and leave `MONGO_URI` unset. For an existing Atlas
 configuration, derive `DEV_MONGO_URI` privately from the same connection settings,
 changing only the database path to `/pathfinder_dev` and preserving query options.
 Do not paste connection credentials into issues or chat.
-Use a separate development Gemini key for local AI usage. With no key, stored
-search matches and static summaries work; AI-only expansion reports unavailable.
+Use a separate development Gemini key for local AI usage. With no key or a key
+rejected by the provider, stored search matches and static/fallback summaries
+keep working; explicit AI generation reports a sanitized unavailable error.
+The existing key is never replaced or rotated automatically. If the configured
+key returns HTTP 401, create a private development key yourself and update only
+your local ignored `server/.env`; never paste credentials into issues or chat.
+`GEMINI_MODEL` is optional and defaults to `gemini-flash-latest`.
 
 `client/.env` is optional: `/api` uses the Vite proxy to port 5000.
 See `client/.env.example`.
@@ -103,6 +108,7 @@ Server variables are documented in `server/.env.example`:
 | `PORT` | API port; default 5000 |
 | `JWT_SECRET` | Authentication signing secret |
 | `GEMINI_API_KEY` | Server-only Gemini key; never a Vite variable |
+| `GEMINI_MODEL` | Optional Gemini model name; default `gemini-flash-latest` |
 | `CLIENT_URL` | Allowed frontend origin (without a path) |
 
 Client `VITE_API_URL` must include `/api` and is baked into the build;
@@ -181,7 +187,27 @@ production.
   24-hex node IDs in parent-to-child order. Search can start a path at any node.
   Malformed or disconnected paths return 400; missing nodes return 404. The
   success response still contains `pathLabel`, `careerOutcomes`, `advice`,
-  `estimatedTimeline` and `summaryId`.
+  `estimatedTimeline` and `summaryId`. When AI is unavailable or its output is
+  invalid, the response keeps this shape and adds a safe `fallback` error code
+  while saving deterministic guidance.
+- `GET /api/search?q=...` searches stored nodes only and never calls AI.
+  `POST /api/search/generate` with `{ "q": "..." }` is the explicit generation
+  action (two or more characters); it uses stored matches first, generates only
+  when fewer than three stored matches exist, and validates/deduplicates output
+  before saving. Search-generated roots are marked and excluded from
+  `GET /api/nodes`, but remain available in search and selectable in the career
+  tree.
+- `GET /api/nodes/:id` returns stored children only. When there are none,
+  `X-Can-Generate` reports whether AI expansion is allowed, and
+  `POST /api/nodes/:id/generate` explicitly requests suggestions. Generation is
+  terminal for `skill` nodes, follows the class → stream → subject → branch →
+  job → skill progression, caps paths at 6 nodes, and stores at most 5 validated
+  suggestions per expansion. Stored children are returned without calling AI.
+- Generated labels are normalized (Unicode NFKC, whitespace collapsed,
+  case-insensitive key) and categories are trimmed/lowercased. A partial unique
+  index on `{ parentId, generatedKey }` prevents duplicate siblings even under
+  concurrent requests. Existing legacy siblings are reused unchanged; records
+  are never backfilled, merged, rewritten or deleted automatically.
 - A verified bearer token assigns a summary to its account. Omitting
   `Authorization` creates an anonymous summary; supplying invalid credentials
   returns 401. Older clients may still send `userId`, but it has no effect.
@@ -197,13 +223,56 @@ production.
 | --- | --- | --- |
 | `API_RATE_LIMIT` | 180/minute | All `/api` routes |
 | `AUTH_RATE_LIMIT` | 40/15 minutes | Additional shared quota for `/api/auth` |
-| `AI_RATE_LIMIT` | 10/minute | Additional shared quota for summaries, node expansion, and search when fewer than three stored matches are found |
+| `AI_RATE_LIMIT` | 10/minute | Additional shared quota for explicit AI generation (`POST /api/search/generate` when fewer than three stored matches, `POST /api/nodes/:id/generate` when expansion is allowed, and `POST /api/summary`) |
 
 Override a quota with a positive integer in the server environment. Clients
 receive HTTP 429 with `Retry-After` and JSON `retryAfter` in seconds. Reading
-stored children or searching with sufficient stored results uses only the API
-quota. Limits are per IP (IPv6 subnet for IPv6 clients), per server process;
-counters reset on restart and are not shared between replicas.
+stored children, `GET /api/search`, and stored search results with enough
+matches use only the API quota. Limits are per IP (IPv6 subnet for IPv6
+clients), per server process; counters reset on restart and are not shared
+between replicas.
+
+Successful AI generations are cached per server process for 5 minutes with a
+maximum of 128 entries; concurrent identical requests share one in-flight
+provider call. Failures (including auth errors, timeouts, rate limits, provider
+errors and invalid output) are never cached. Provider credentials and raw
+provider errors are never returned to clients. Provider `401`/`403` failures are
+not retried; `429`/`503` responses use at most three bounded attempts within the
+30-second deadline.
+
+### Database indexes and future production migration
+
+New development/test databases create the schema indexes automatically. The
+index set now includes a `{ parentId: 1, label: 1 }` compound index (covering
+`Node.parentId` lookups and child sorting), the unique partial
+`unique_generated_sibling` index on `{ parentId: 1, generatedKey: 1 }`, and a
+`Summary.userId` index. The partial unique index only includes records with a
+string `generatedKey`, so existing records without that field cannot conflict
+and are not modified.
+
+In production the server disables automatic index creation and startup checks
+for the partial unique index. If the index is missing, generation is disabled
+with a warning while stored browsing, stored search and summaries continue to
+work. No production migration has been run. Before a future deployment enables
+generation, an operator must explicitly create these indexes in a maintenance
+window, for example with `mongosh`:
+
+```javascript
+db.nodes.createIndex({ parentId: 1, label: 1 })
+db.nodes.createIndex(
+  { parentId: 1, generatedKey: 1 },
+  {
+    name: 'unique_generated_sibling',
+    unique: true,
+    partialFilterExpression: { generatedKey: { $type: 'string' } },
+  },
+)
+db.summaries.createIndex({ userId: 1 })
+```
+
+Deploy the backend and frontend together: the frontend uses the explicit
+generation routes, preserves stored search matches when AI is unavailable, and
+ignores stale responses from superseded searches or tree selections.
 
 Express uses the socket peer by default. Behind a reverse proxy, clients may
 share that proxy's quota. Set `TRUSTED_PROXY_IPS` only to a comma-separated
@@ -233,7 +302,12 @@ They do not load `server/.env`, connect to Atlas, or call Gemini. The first run
 may download a MongoDB binary; subsequent runs use its cache. No credentials are needed.
 
 AI requests have a 10-second per-attempt timeout and 30-second overall deadline,
-including up to three attempts on 429/503. SDK retries are disabled to avoid
-multiplied attempts. Axios requests time out after 40 seconds. AI-only expansion
-returns sanitized `AI_UNAVAILABLE` (503) or `AI_TIMEOUT` (504) errors; search and
-summary preserve their existing successful fallback response shapes.
+including up to three attempts on provider 429/503 responses. SDK retries are
+disabled to avoid multiplied attempts. Auth failures (`AI_AUTH_FAILED`), rate
+limits (`AI_RATE_LIMITED`), provider failures (`AI_UNAVAILABLE`) and timeouts
+(`AI_TIMEOUT`) use sanitized 503/504 responses; invalid output uses
+`AI_INVALID_RESPONSE` (502). Invalid credentials and invalid output are not
+retried. Explicit search and node generation return these safe errors (the
+frontend keeps stored results and offers retry); summaries keep their existing
+successful shape and add a `fallback` code when static guidance is used. Axios
+requests time out after 40 seconds.

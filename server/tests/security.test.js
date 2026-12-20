@@ -19,7 +19,10 @@ const suppliedId = id();
 let generations = 0;
 const suggestions = async () => {
   generations++;
-  return [{ label: 'Suggested', category: 'skill', _id: suppliedId, parentId: suppliedId, unexpected: true }];
+  return [{
+    label: 'Suggested', category: 'skill', description: 'A useful next skill.',
+    icon: '⚡', tags: ['suggested'], _id: suppliedId, parentId: suppliedId, unexpected: true,
+  }];
 };
 ai.generateChildNodes = suggestions;
 ai.generateSearchNodes = suggestions;
@@ -182,17 +185,20 @@ test('public and authentication quotas return retry information and are separate
 test('one configurable AI quota covers all generators, leaving stored paths and search available', async t => {
   const call = await api(t, { AI_RATE_LIMIT: 1 });
   const starts = generations;
-  const expanded = await call(`/nodes/${leaf.id}`);
+  const expanded = await call(`/nodes/${leaf.id}/generate`, { body: {} });
   assert.equal(expanded.status, 200);
   assert.equal(expanded.body[0].parentId, leaf.id);
   assert.notEqual(expanded.body[0]._id, suppliedId);
   assert.equal(expanded.body[0].unexpected, undefined);
-  assertLimited(await call('/search?q=Absent'));
+  const openJob = await Node.create({ label: 'Open Job', category: 'job' });
+  assertLimited(await call('/search/generate', { body: { q: 'Absent' } }));
   assertLimited(await call('/summary', { body: { nodeIds: [root.id] } }));
-  assertLimited(await call(`/nodes/${expanded.body[0]._id}`));
+  assertLimited(await call(`/nodes/${openJob.id}/generate`, { body: {} }));
   assert.equal((await call(`/nodes/${root.id}`)).status, 200);
+  assert.equal((await call(`/nodes/${leaf.id}`)).body[0]._id, expanded.body[0]._id);
   await Node.insertMany(['One', 'Two', 'Three'].map(n => ({ label: `Known ${n}`, category: 'skill' })));
   assert.equal((await call('/search?q=Known')).body.length, 3);
+  assert.equal((await call('/search?q=MissingQuery')).status, 200);
   assert.equal(generations, starts + 1);
 });
 

@@ -1,13 +1,17 @@
 import { useSelector } from 'react-redux';
+import { Clock3, Lightbulb, Map } from 'lucide-react';
+import Alert from './ui/Alert';
+import Card from './ui/Card';
+import Skeleton from './ui/Skeleton';
 
 export default function SummaryTimeline() {
   const { data, loading, error } = useSelector((s) => s.summary);
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4" role="status" aria-label="Generating your career summary">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="skeleton h-20 w-full" />
+          <Skeleton key={i} className="h-24 w-full" />
         ))}
       </div>
     );
@@ -15,9 +19,9 @@ export default function SummaryTimeline() {
 
   if (error) {
     return (
-      <div className="card p-6 text-center border-red-500/30">
-        <p className="text-red-400 text-sm">{error}</p>
-      </div>
+      <Alert variant="danger" title="Unable to load summary">
+        {error}
+      </Alert>
     );
   }
 
@@ -28,22 +32,25 @@ export default function SummaryTimeline() {
       step: '01',
       title: 'Your Career Path',
       content: data.pathLabel,
-      icon: '🗺️',
-      color: 'cyan',
+      icon: Map,
+      dot: 'border-crimson/40 bg-crimson/10 text-coral',
+      label: 'text-coral',
     },
     {
       step: '02',
       title: 'Expected Timeline',
       content: data.estimatedTimeline,
-      icon: '⏱️',
-      color: 'amber',
+      icon: Clock3,
+      dot: 'border-warning/40 bg-warning/10 text-warning',
+      label: 'text-warning',
     },
     {
       step: '03',
       title: 'Expert Advice',
       content: data.advice,
-      icon: '💡',
-      color: 'green',
+      icon: Lightbulb,
+      dot: 'border-success/40 bg-success/10 text-success',
+      label: 'text-success',
     },
   ];
 
@@ -52,34 +59,32 @@ export default function SummaryTimeline() {
       {/* Timeline */}
       <div className="relative pl-12">
         <div className="timeline-line" />
-        {timelineSteps.map(({ step, title, content, icon, color }, idx) => (
+        {timelineSteps.map(({ step, title, content, icon: Icon, dot, label }, idx) => (
           <div
             key={step}
-            className="relative mb-8 animate-fade-in-up"
+            className="animate-fade-in-up relative mb-8"
             style={{ animationDelay: `${idx * 0.1}s` }}
           >
             {/* Dot */}
-            <div className={`absolute -left-12 w-10 h-10 rounded-full flex items-center justify-center text-lg border-2 ${
-              color === 'cyan' ? 'border-cyan-400 bg-cyan-400/10' :
-              color === 'amber' ? 'border-amber-400 bg-amber-400/10' :
-              'border-green-400 bg-green-400/10'
-            }`}>
-              {icon}
+            <div
+              className={`absolute -left-12 flex h-10 w-10 items-center justify-center rounded-full border-2 ${dot}`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
             </div>
 
-            <div className="card p-5">
-              <div className="flex items-center gap-2 mb-2">
-                <span className={`font-mono text-xs font-bold ${
-                  color === 'cyan' ? 'text-cyan-400' :
-                  color === 'amber' ? 'text-amber-400' :
-                  'text-green-400'
-                }`}>
-                  STEP {step}
+            <Card className="p-5">
+              <div className="mb-2 flex items-center gap-2">
+                <span className={`text-caption font-semibold uppercase ${label}`}>
+                  Step {step}
                 </span>
-                <h3 className="text-white font-semibold text-sm">{title}</h3>
+                <h3 className="font-display text-body-sm font-semibold text-text-primary">
+                  {title}
+                </h3>
               </div>
-              <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-wrap">{content}</p>
-            </div>
+              <p className="whitespace-pre-wrap text-body-sm leading-relaxed text-text-secondary">
+                {content}
+              </p>
+            </Card>
           </div>
         ))}
       </div>
@@ -87,21 +92,21 @@ export default function SummaryTimeline() {
       {/* Career Outcomes */}
       {data.careerOutcomes && data.careerOutcomes.length > 0 && (
         <div>
-          <h3 className="font-mono text-cyan-400 text-sm font-bold uppercase tracking-widest mb-4">
+          <h3 className="mb-4 text-eyebrow font-semibold uppercase text-coral">
             Career Outcomes
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {data.careerOutcomes.map((outcome, idx) => (
-              <div
+              <Card
                 key={idx}
-                className="card p-4 flex items-start gap-3 animate-fade-in-up"
+                className="animate-fade-in-up flex items-start gap-3 p-4"
                 style={{ animationDelay: `${idx * 0.08}s` }}
               >
-                <div className="w-8 h-8 rounded-lg bg-amber-400/10 border border-amber-400/30 flex items-center justify-center flex-shrink-0">
-                  <span className="text-amber-400 text-sm font-bold">{idx + 1}</span>
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-coral/30 bg-coral/10 text-sm font-bold text-coral">
+                  {idx + 1}
                 </div>
-                <p className="text-slate-300 text-sm leading-relaxed">{outcome}</p>
-              </div>
+                <p className="text-body-sm leading-relaxed text-text-secondary">{outcome}</p>
+              </Card>
             ))}
           </div>
         </div>

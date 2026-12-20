@@ -5,13 +5,17 @@ const { getDatabaseUri } = require('./config/database');
 dotenv.config();
 
 const { createApp } = require('./app');
+const { generationIndexReady } = require('./utils/generatedNodes');
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
     const app = createApp();
-    await mongoose.connect(getDatabaseUri(), { serverSelectionTimeoutMS: 10000 });
+    const production = process.env.NODE_ENV === 'production';
+    await mongoose.connect(getDatabaseUri(), { serverSelectionTimeoutMS: 10000, autoIndex: !production, autoCreate: !production });
+    app.locals.nodeGenerationReady = await generationIndexReady(production);
+    if (!app.locals.nodeGenerationReady) console.warn('Node generation disabled: generated-node index is missing.');
     console.log('✅ MongoDB connected');
     app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
   } catch (err) {

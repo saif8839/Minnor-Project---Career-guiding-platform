@@ -1,9 +1,49 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Clock3, GraduationCap, Plus, Send, Upload, X } from 'lucide-react';
 import { fetchExperts, uploadExpert, clearUploadStatus } from '../store/slices/expertSlice';
 import { requestExpert } from '../store/slices/authSlice';
 import { isApprovedExpert, isPendingExpert } from '../utils/expertAccess';
 import ExpertCard from '../components/ExpertCard';
+import Alert from '../components/ui/Alert';
+import AmbientGradient from '../components/ui/AmbientGradient';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import { Field, Input } from '../components/ui/Input';
+import { SkeletonCard } from '../components/ui/Skeleton';
+import { EmptyState } from '../components/ui/States';
+
+const uploadFields = [
+  {
+    id: 'expert-name',
+    key: 'name',
+    label: 'Your Name',
+    placeholder: 'Dr. Priya Sharma',
+    required: true,
+  },
+  {
+    id: 'expert-field',
+    key: 'field',
+    label: 'Field / Specialisation',
+    placeholder: 'Data Science & AI',
+    required: true,
+  },
+  {
+    id: 'expert-video',
+    key: 'videoUrl',
+    label: 'YouTube Video URL',
+    placeholder: 'https://youtube.com/watch?v=...',
+    required: true,
+    full: true,
+  },
+  {
+    id: 'expert-bio',
+    key: 'bio',
+    label: 'Short Bio',
+    placeholder: 'IIT alumna, 10+ years in ML...',
+    full: true,
+  },
+];
 
 export default function Experts() {
   const dispatch = useDispatch();
@@ -36,131 +76,164 @@ export default function Experts() {
   const filtered = fieldFilter === 'all' ? experts : experts.filter((e) => e.field === fieldFilter);
 
   return (
-    <div className="min-h-screen pt-24 pb-16 px-4 sm:px-6">
-      <div className="max-w-6xl mx-auto">
+    <div className="grid-bg min-h-screen px-4 pb-16 pt-24 sm:px-6">
+      <div className="mx-auto max-w-6xl">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-          <div>
-            <span className="font-mono text-xs text-cyan-400 uppercase tracking-widest font-bold">Mentors</span>
-            <h1 className="font-mono text-2xl sm:text-3xl font-bold text-white mt-1">
-              Learn from <span className="text-cyan-400">Expert Mentors</span>
+        <div className="relative mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <AmbientGradient
+            variant="burgundy"
+            className="-left-24 -top-28 h-64 w-64 opacity-70"
+          />
+          <div className="relative">
+            <p className="text-eyebrow font-semibold uppercase text-coral">Mentors</p>
+            <h1 className="mt-1 font-display text-h1 font-bold text-text-primary">
+              Learn from <span className="text-gradient-crimson">Expert Mentors</span>
             </h1>
-            <p className="text-slate-400 text-sm mt-2">
-              Real professionals sharing guidance on career paths they've been through.
+            <p className="mt-2 text-body-sm text-text-secondary">
+              Real professionals sharing guidance on career paths they&apos;ve been through.
             </p>
           </div>
           {approvedExpert && (
-            <button
+            <Button
+              variant="accent"
               onClick={() => setShowUpload(!showUpload)}
-              className="btn-amber flex-shrink-0"
+              className="relative shrink-0"
               id="upload-expert-btn"
             >
-              {showUpload ? '✕ Cancel' : '+ Upload Mentor Video'}
-            </button>
+              {showUpload ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              )}
+              {showUpload ? 'Cancel' : 'Upload Mentor Video'}
+            </Button>
           )}
         </div>
 
         {/* Pending / request mentor access */}
         {isAuthenticated && pendingExpert && (
-          <div className="card p-5 mb-8 border-amber-400/20 flex items-start gap-3">
-            <span className="text-xl">⏳</span>
+          <Card variant="glass" className="mb-8 flex items-start gap-3 p-5">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-warning/25 bg-warning/10 text-warning">
+              <Clock3 className="h-4 w-4" aria-hidden="true" />
+            </div>
             <div>
-              <h2 className="text-white font-bold text-sm">Mentor verification pending</h2>
-              <p className="text-slate-400 text-sm mt-1">
-                Your request is awaiting review. You will be able to upload mentor videos once approved.
+              <h2 className="font-display text-body-sm font-bold text-text-primary">
+                Mentor verification pending
+              </h2>
+              <p className="mt-1 text-body-sm text-text-secondary">
+                Your request is awaiting review. You will be able to upload mentor videos once
+                approved.
               </p>
             </div>
-          </div>
+          </Card>
         )}
 
         {canRequestExpert && (
-          <div className="card p-5 mb-8 border-cyan-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <Card
+            variant="glass"
+            className="mb-8 flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center"
+          >
             <div>
-              <h2 className="text-white font-bold text-sm">Want to mentor students?</h2>
-              <p className="text-slate-400 text-sm mt-1">
+              <h2 className="font-display text-body-sm font-bold text-text-primary">
+                Want to mentor students?
+              </h2>
+              <p className="mt-1 text-body-sm text-text-secondary">
                 Request mentor access. Approved mentors can share video guidance.
               </p>
-              {authError && <p className="text-red-400 text-sm mt-2">{authError}</p>}
+              {authError && (
+                <Alert variant="danger" className="mt-3">
+                  {authError}
+                </Alert>
+              )}
             </div>
-            <button
+            <Button
+              variant="secondary"
               onClick={() => dispatch(requestExpert())}
               disabled={authLoading}
-              className="btn-outline text-sm flex-shrink-0"
+              className="shrink-0"
               id="request-expert-btn"
             >
               {authLoading ? 'Submitting...' : 'Request mentor access'}
-            </button>
-          </div>
+            </Button>
+          </Card>
         )}
 
         {/* Upload form (approved experts only) */}
         {showUpload && approvedExpert && (
-          <div className="card p-6 mb-8 border-amber-400/20 animate-fade-in-up">
-            <h2 className="text-white font-bold text-lg mb-5 flex items-center gap-2">
-              <span>📹</span> Upload Mentor Video
+          <Card variant="glass" className="animate-fade-in-up mb-8 p-6">
+            <h2 className="mb-5 flex items-center gap-2 font-display text-h4 font-bold text-text-primary">
+              <Upload className="h-4 w-4 text-coral" aria-hidden="true" />
+              Upload Mentor Video
             </h2>
-            <form onSubmit={handleUpload} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
-                { id: 'expert-name', key: 'name', label: 'Your Name', placeholder: 'Dr. Priya Sharma', required: true },
-                { id: 'expert-field', key: 'field', label: 'Field / Specialisation', placeholder: 'Data Science & AI', required: true },
-                { id: 'expert-video', key: 'videoUrl', label: 'YouTube Video URL', placeholder: 'https://youtube.com/watch?v=...', required: true, full: true },
-                { id: 'expert-bio', key: 'bio', label: 'Short Bio', placeholder: 'IIT alumna, 10+ years in ML...', full: true },
-              ].map(({ id, key, label, placeholder, required, full }) => (
-                <div key={key} className={full ? 'sm:col-span-2' : ''}>
-                  <label className="block text-slate-400 text-xs font-medium mb-1.5 uppercase tracking-wider" htmlFor={id}>
-                    {label} {required && <span className="text-amber-400">*</span>}
-                  </label>
-                  <input
+            <form onSubmit={handleUpload} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {uploadFields.map(({ id, key, label, placeholder, required, full }) => (
+                <Field
+                  key={key}
+                  label={label}
+                  htmlFor={id}
+                  required={required}
+                  className={full ? 'sm:col-span-2' : ''}
+                >
+                  <Input
                     id={id}
                     type="text"
                     value={form[key]}
                     onChange={(e) => setForm({ ...form, [key]: e.target.value })}
                     placeholder={placeholder}
                     required={required}
-                    className="w-full bg-[#0A0E1A] border border-cyan-900/60 rounded-lg px-4 py-2.5 text-white placeholder-slate-600 text-sm focus:outline-none focus:border-cyan-400 transition-colors"
                   />
-                </div>
+                </Field>
               ))}
-              <div className="sm:col-span-2 flex justify-end gap-3">
-                {error && <p className="text-red-400 text-sm self-center">{error}</p>}
-                <button type="submit" disabled={loading} className="btn-amber">
-                  {loading ? 'Uploading...' : '🚀 Submit'}
-                </button>
+              <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-end">
+                {error && (
+                  <p className="text-sm text-danger sm:mr-auto" role="alert">
+                    {error}
+                  </p>
+                )}
+                <Button type="submit" loading={loading}>
+                  {!loading && <Send className="h-4 w-4" aria-hidden="true" />}
+                  {loading ? 'Uploading...' : 'Submit'}
+                </Button>
               </div>
             </form>
-          </div>
+          </Card>
         )}
 
         {/* Field filter tabs */}
         {experts.length > 0 && (
-          <div className="flex gap-2 flex-wrap mb-8 pb-4 border-b border-cyan-900/30">
+          <div className="mb-8 flex flex-wrap gap-2 border-b border-border pb-4">
             {fields.map((f) => (
-              <button
+              <Button
                 key={f}
+                type="button"
+                size="pill"
+                variant={fieldFilter === f ? 'primary' : 'secondary'}
                 onClick={() => setFieldFilter(f)}
-                className={`chip text-xs capitalize transition-all ${
-                  fieldFilter === f ? 'chip-cyan' : 'bg-slate-800/60 text-slate-400 border border-slate-700 hover:border-cyan-900'
-                }`}
+                className="capitalize"
                 id={`filter-${f.replace(/\s/g, '-').toLowerCase()}`}
               >
                 {f}
-              </button>
+              </Button>
             ))}
           </div>
         )}
 
         {/* Loading */}
         {loading && !experts.length && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div
+            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            role="status"
+            aria-label="Loading mentors"
+          >
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="skeleton h-64 rounded-xl" />
+              <SkeletonCard key={i} />
             ))}
           </div>
         )}
 
         {/* Experts grid */}
         {filtered.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((expert, idx) => (
               <div
                 key={expert._id}
@@ -175,15 +248,15 @@ export default function Experts() {
 
         {/* Empty */}
         {!loading && filtered.length === 0 && (
-          <div className="card p-10 text-center border-dashed border-cyan-900/60">
-            <div className="text-4xl mb-3">🎓</div>
-            <h3 className="text-white font-bold mb-2">No Mentors Found</h3>
-            <p className="text-slate-400 text-sm">
-              {fieldFilter !== 'all'
+          <EmptyState
+            icon={GraduationCap}
+            title="No Mentors Found"
+            description={
+              fieldFilter !== 'all'
                 ? `No experts in "${fieldFilter}" yet.`
-                : 'No experts have been added yet. Be the first!'}
-            </p>
-          </div>
+                : 'No experts have been added yet. Be the first!'
+            }
+          />
         )}
       </div>
     </div>

@@ -1,18 +1,51 @@
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import {
+  ArrowRight,
+  Clock3,
+  LogOut,
+  Menu,
+  RotateCcw,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { logoutUser, restoreSession } from '../store/slices/authSlice';
 import { isApprovedExpert, isPendingExpert } from '../utils/expertAccess';
-import { useState } from 'react';
+import Wordmark from './ui/Logo';
+import Button from './ui/Button';
+import { buttonClasses } from '../utils/buttonClasses';
+import Badge from './ui/Badge';
+import Skeleton from './ui/Skeleton';
+import Tooltip from './ui/Tooltip';
+
+const baseNavItems = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/tree', label: 'Explore' },
+  { to: '/experts', label: 'Mentors' },
+];
+
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 export default function Navbar() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
   const { isAuthenticated, user, initialized, restoreFailed } = useSelector((s) => s.auth);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const headerRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const mobilePanelRef = useRef(null);
+
   const approvedExpert = isApprovedExpert(user);
   const pendingExpert = isPendingExpert(user);
+
+  const navItems = isAuthenticated
+    ? [...baseNavItems, { to: '/summary', label: 'My Path' }]
+    : baseNavItems;
+
+  const closeMenu = () => setMenuOpen(false);
 
   const handleLogout = () => {
     dispatch(logoutUser());
@@ -20,138 +53,263 @@ export default function Navbar() {
     setMenuOpen(false);
   };
 
-  const isActive = (path) => location.pathname === path;
+  const handleRetrySession = () => {
+    dispatch(restoreSession());
+  };
 
-  const statusBadge = (
+  const initials =
+    user?.name
+      ?.split(' ')
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'U';
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+
+    const firstInteractive = mobilePanelRef.current?.querySelector('a, button');
+    firstInteractive?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+
+    const handlePointerDown = (event) => {
+      if (headerRef.current && !headerRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [menuOpen]);
+
+  const desktopLinkClass = ({ isActive }) =>
+    `group relative rounded-sm px-3 py-2 text-body-sm font-medium transition-colors ${focusRing} ${
+      isActive ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'
+    }`;
+
+  const mobileLinkClass = ({ isActive }) =>
+    `flex items-center justify-between rounded-md px-3 py-2.5 text-body-sm font-medium transition-colors ${focusRing} ${
+      isActive
+        ? 'bg-crimson/10 text-coral'
+        : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+    }`;
+
+  const statusBadges = (
     <>
       {approvedExpert && (
-        <span className="chip chip-amber text-[10px] py-0.5 px-2">Expert</span>
+        <Badge variant="warning" size="sm" icon={ShieldCheck}>
+          Expert
+        </Badge>
       )}
       {pendingExpert && (
-        <span className="chip text-[10px] py-0.5 px-2 bg-slate-800/60 text-slate-300 border border-slate-700">
-          Pending review
-        </span>
+        <Badge variant="neutral" size="sm" icon={Clock3}>
+          Pending
+        </Badge>
       )}
     </>
   );
 
-  const navLink = (to, label) => (
-    <Link
-      to={to}
-      onClick={() => setMenuOpen(false)}
-      className={`text-sm font-medium transition-all duration-200 px-3 py-1.5 rounded-lg ${
-        isActive(to)
-          ? 'text-cyan-400 bg-cyan-400/10'
-          : 'text-slate-400 hover:text-cyan-400 hover:bg-cyan-400/5'
-      }`}
-    >
-      {label}
-    </Link>
-  );
-
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0A0E1A]/95 backdrop-blur-md border-b border-cyan-900/40 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        {/* Logo */}
-        <Link to="/" className="flex items-center gap-2 group" onClick={() => setMenuOpen(false)}>
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-sm font-bold text-white shadow-lg shadow-cyan-500/20">
-            P
+    <header
+      ref={headerRef}
+      className="fixed inset-x-0 top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-xl"
+    >
+      <nav aria-label="Primary" className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex h-16 items-center justify-between gap-4">
+          <Link
+            to="/"
+            onClick={closeMenu}
+            aria-label="PathFinder home"
+            className={`rounded-md transition-opacity hover:opacity-90 ${focusRing}`}
+          >
+            <Wordmark />
+          </Link>
+
+          {/* Desktop navigation */}
+          <div className="hidden items-center gap-1 md:flex">
+            {navItems.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.end} className={desktopLinkClass}>
+                {({ isActive }) => (
+                  <>
+                    {item.label}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-3 -bottom-[3px] h-0.5 rounded-full transition-all duration-200 ${
+                        isActive ? 'bg-coral opacity-100' : 'bg-border-strong opacity-0 group-hover:opacity-70'
+                      }`}
+                    />
+                  </>
+                )}
+              </NavLink>
+            ))}
           </div>
-          <span className="font-mono font-bold text-white text-lg tracking-tight group-hover:text-cyan-400 transition-colors">
-            Path<span className="text-cyan-400">Finder</span>
-          </span>
-        </Link>
 
-        {/* Desktop nav */}
-        <div className="hidden md:flex items-center gap-6">
-          {navLink('/', 'Home')}
-          {navLink('/tree', 'Explore')}
-          {navLink('/experts', 'Mentors')}
-          {isAuthenticated && navLink('/summary', 'My Path')}
-        </div>
-
-        {/* Auth actions */}
-        <div className="hidden md:flex items-center gap-3">
-          {!initialized ? (
-            <div className="skeleton h-8 w-28 rounded-lg" aria-label="Restoring session" />
-          ) : restoreFailed ? (
-            <>
-              <button onClick={() => dispatch(restoreSession())} className="btn-outline text-sm py-1.5 px-4">
-                Retry session
-              </button>
-              <button onClick={handleLogout} className="text-xs text-slate-400 hover:text-cyan-400 px-2">
-                Sign out
-              </button>
-            </>
-          ) : isAuthenticated ? (
-            <>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-400/5 border border-cyan-900/50">
-                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
-                  {user?.name?.[0]?.toUpperCase() || 'U'}
-                </div>
-                <span className="text-xs text-slate-300 font-medium">{user?.name || 'User'}</span>
-                {statusBadge}
-              </div>
-              <button onClick={handleLogout} className="btn-outline text-sm py-1.5 px-4">
-                Logout
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="btn-outline text-sm py-1.5 px-4">Login</Link>
-              <Link to="/signup" className="btn-cyan text-sm py-1.5 px-4">Sign Up</Link>
-            </>
-          )}
-        </div>
-
-        {/* Mobile menu button */}
-        <button
-          className="md:hidden text-slate-400 hover:text-cyan-400 p-2"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle menu"
-        >
-          <div className={`w-5 h-0.5 bg-current mb-1 transition-all ${menuOpen ? 'rotate-45 translate-y-1.5' : ''}`} />
-          <div className={`w-5 h-0.5 bg-current mb-1 transition-all ${menuOpen ? 'opacity-0' : ''}`} />
-          <div className={`w-5 h-0.5 bg-current transition-all ${menuOpen ? '-rotate-45 -translate-y-1.5' : ''}`} />
-        </button>
-      </div>
-
-      {/* Mobile menu */}
-      {menuOpen && (
-        <div className="md:hidden bg-[#0A0E1A]/95 backdrop-blur-md border-t border-cyan-900/40 px-4 py-4 flex flex-col gap-2">
-          {navLink('/', 'Home')}
-          {navLink('/tree', 'Explore')}
-          {navLink('/experts', 'Mentors')}
-          {isAuthenticated && navLink('/summary', 'My Path')}
-          <div className="border-t border-cyan-900/40 pt-3 mt-2 flex flex-col gap-2">
+          {/* Desktop auth actions */}
+          <div className="hidden items-center gap-2 md:flex">
             {!initialized ? (
-              <div className="skeleton h-9 w-full rounded-lg" aria-label="Restoring session" />
+              <Skeleton className="h-9 w-32" />
             ) : restoreFailed ? (
               <>
-                <button onClick={() => { setMenuOpen(false); dispatch(restoreSession()); }} className="btn-outline text-sm py-2 w-full text-center">
+                <Button variant="ghost" size="sm" onClick={handleRetrySession}>
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Retry session
-                </button>
-                <button onClick={handleLogout} className="text-xs text-slate-400 hover:text-cyan-400 py-1">
+                </Button>
+                <Button variant="ghost" size="sm" onClick={handleLogout}>
                   Sign out
-                </button>
+                </Button>
               </>
             ) : isAuthenticated ? (
               <>
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-cyan-400/5 border border-cyan-900/50">
-                  <span className="text-xs text-slate-300 font-medium">{user?.name || 'User'}</span>
-                  {statusBadge}
+                <div className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-7 w-7 place-items-center rounded-full bg-[linear-gradient(140deg,#D43D40,#851919)] text-[11px] font-bold text-white"
+                  >
+                    {initials}
+                  </span>
+                  <span className="max-w-[8rem] truncate text-xs font-medium text-text-primary">
+                    {user?.name || 'User'}
+                  </span>
+                  {statusBadges}
                 </div>
-                <button onClick={handleLogout} className="btn-outline text-sm py-2 w-full text-center">Logout</button>
+                <Tooltip label="Sign out">
+                  <Button variant="ghost" size="icon" onClick={handleLogout} aria-label="Sign out">
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Tooltip>
               </>
             ) : (
               <>
-                <Link to="/login" className="btn-outline text-sm py-2 text-center" onClick={() => setMenuOpen(false)}>Login</Link>
-                <Link to="/signup" className="btn-cyan text-sm py-2 text-center justify-center" onClick={() => setMenuOpen(false)}>Sign Up</Link>
+                <Link
+                  to="/login"
+                  className={buttonClasses({ variant: 'ghost', size: 'sm' })}
+                >
+                  Sign in
+                </Link>
+                <Link
+                  to="/signup"
+                  className={buttonClasses({ variant: 'primary', size: 'sm' })}
+                >
+                  Get started
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </>
             )}
           </div>
+
+          {/* Mobile menu toggle */}
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface/70 text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover md:hidden ${focusRing}`}
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            {menuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
         </div>
-      )}
-    </nav>
+
+        {/* Mobile navigation */}
+        {menuOpen && (
+          <div
+            id="mobile-navigation"
+            ref={mobilePanelRef}
+            className="animate-fade-in border-t border-border pb-5 pt-3 md:hidden"
+          >
+            <div className="flex flex-col gap-1">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={closeMenu}
+                  className={mobileLinkClass}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span>{item.label}</span>
+                      {isActive && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-coral" aria-hidden="true" />
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+
+            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+              {!initialized ? (
+                <Skeleton className="h-10 w-full" />
+              ) : restoreFailed ? (
+                <>
+                  <Button variant="secondary" size="md" className="w-full" onClick={handleRetrySession}>
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    Retry session
+                  </Button>
+                  <Button variant="ghost" size="md" className="w-full" onClick={handleLogout}>
+                    Sign out
+                  </Button>
+                </>
+              ) : isAuthenticated ? (
+                <>
+                  <div className="flex items-center gap-3 rounded-lg border border-border bg-surface/70 px-3 py-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(140deg,#D43D40,#851919)] text-xs font-bold text-white"
+                    >
+                      {initials}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
+                      {user?.name || 'User'}
+                    </span>
+                    {statusBadges}
+                  </div>
+                  <Button variant="secondary" size="md" className="w-full" onClick={handleLogout}>
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    Sign out
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={closeMenu}
+                    className={buttonClasses({ variant: 'secondary', size: 'md', className: 'w-full' })}
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/signup"
+                    onClick={closeMenu}
+                    className={buttonClasses({ variant: 'primary', size: 'md', className: 'w-full' })}
+                  >
+                    Get started
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </nav>
+    </header>
   );
 }

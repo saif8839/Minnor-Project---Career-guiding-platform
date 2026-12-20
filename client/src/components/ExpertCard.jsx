@@ -1,64 +1,90 @@
 import { useState } from 'react';
+import { Play, VideoOff } from 'lucide-react';
 import { mentorEmbedUrl } from '../utils/mentorVideo';
+import Button from './ui/Button';
+import Card from './ui/Card';
+import Dialog from './ui/Dialog';
 
 export default function ExpertCard({ expert }) {
   const [showVideo, setShowVideo] = useState(false);
 
   const embedUrl = mentorEmbedUrl(expert.videoUrl);
 
-  const initials = expert.avatar?.length <= 3
-    ? expert.avatar
-    : expert.name?.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const initials =
+    expert.avatar && expert.avatar.length <= 3
+      ? expert.avatar
+      : expert.name
+          ?.split(' ')
+          .filter(Boolean)
+          .map((w) => w[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase() || 'M';
 
   return (
-    <div className="card p-5 flex flex-col gap-4" id={`expert-card-${expert._id}`}>
-      {/* Header */}
-      <div className="flex items-start gap-4">
-        <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-white font-bold text-lg flex-shrink-0 shadow-lg shadow-cyan-500/20">
-          {initials}
+    <>
+      <Card className="flex flex-col gap-4 p-5" id={`expert-card-${expert._id}`}>
+        {/* Header */}
+        <div className="flex items-start gap-4">
+          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-white/10 bg-[linear-gradient(140deg,#D43D40_0%,#851919_100%)] text-lg font-bold text-white shadow-crimson">
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-base font-bold text-text-primary">{expert.name}</h3>
+            <p className="text-body-sm font-medium text-coral">{expert.field}</p>
+          </div>
         </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="text-white font-bold text-base">{expert.name}</h3>
-          <p className="text-cyan-400 text-sm font-medium">{expert.field}</p>
-        </div>
-      </div>
 
-      {/* Bio */}
-      {expert.bio && (
-        <p className="text-slate-400 text-sm leading-relaxed line-clamp-3">{expert.bio}</p>
-      )}
-
-      {/* Video embed */}
-      {showVideo && embedUrl && (
-        <div className="rounded-xl overflow-hidden border border-cyan-900/40 aspect-video animate-fade-in-up">
-          <iframe
-            src={embedUrl}
-            title={`${expert.name} mentor video`}
-            className="w-full h-full"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          />
-        </div>
-      )}
-
-      {/* Action */}
-      <button
-        disabled={!embedUrl}
-        onClick={() => setShowVideo(!showVideo)}
-        className={`w-full py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
-          showVideo
-            ? 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-            : 'btn-cyan'
-        }`}
-        id={`watch-video-btn-${expert._id}`}
-      >
-        {!embedUrl ? 'Video unavailable' : showVideo ? (
-          <><span>✕</span> Close Video</>
-        ) : (
-          <><span>▶</span> Watch Video</>
+        {/* Bio */}
+        {expert.bio && (
+          <p className="line-clamp-3 text-body-sm leading-relaxed text-text-secondary">
+            {expert.bio}
+          </p>
         )}
-      </button>
-    </div>
+
+        {/* Action */}
+        <Button
+          variant={showVideo ? 'secondary' : 'primary'}
+          size="md"
+          disabled={!embedUrl}
+          onClick={() => setShowVideo(true)}
+          className="mt-auto w-full"
+          id={`watch-video-btn-${expert._id}`}
+        >
+          {embedUrl ? (
+            <>
+              <Play className="h-4 w-4" aria-hidden="true" />
+              Watch Video
+            </>
+          ) : (
+            <>
+              <VideoOff className="h-4 w-4" aria-hidden="true" />
+              Video unavailable
+            </>
+          )}
+        </Button>
+      </Card>
+
+      <Dialog
+        open={showVideo && Boolean(embedUrl)}
+        onClose={() => setShowVideo(false)}
+        title={expert.name}
+        description={expert.field}
+        size="lg"
+      >
+        {embedUrl && (
+          <div className="aspect-video overflow-hidden rounded-xl border border-border bg-black">
+            <iframe
+              src={embedUrl}
+              title={`${expert.name} mentor video`}
+              className="h-full w-full"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            />
+          </div>
+        )}
+      </Dialog>
+    </>
   );
 }

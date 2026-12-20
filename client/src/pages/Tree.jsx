@@ -1,16 +1,32 @@
 import { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { fetchChildren } from '../store/slices/treeSlice';
+import { Compass, Sparkles, Target } from 'lucide-react';
+import { fetchChildren, generateChildren } from '../store/slices/treeSlice';
 import { fetchSummary } from '../store/slices/summarySlice';
 import NodeCard from '../components/NodeCard';
 import PathBreadcrumb from '../components/PathBreadcrumb';
 import SearchBar from '../components/SearchBar';
+import Alert from '../components/ui/Alert';
+import AmbientGradient from '../components/ui/AmbientGradient';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import { SkeletonCard } from '../components/ui/Skeleton';
+import { EmptyState, ErrorState } from '../components/ui/States';
 
 export default function Tree() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { rootNode, selectedPath, currentChildren, loading, error } = useSelector((s) => s.tree);
+  const {
+    rootNode,
+    selectedPath,
+    currentChildren,
+    loading,
+    error,
+    canGenerate,
+    generating,
+    generationError,
+  } = useSelector((s) => s.tree);
 
   // On mount: if rootNode exists load its children, else load root-level nodes
   useEffect(() => {
@@ -34,24 +50,37 @@ export default function Tree() {
   // Active node is last in path
   const activeNode = selectedPath[selectedPath.length - 1];
 
+  const handleGenerate = () => {
+    if (!activeNode || generating) return;
+    dispatch(generateChildren(activeNode._id));
+  };
+
+  const handleRetryChildren = () => {
+    dispatch(fetchChildren(activeNode ? activeNode._id : 'root'));
+  };
+
   return (
-    <div className="min-h-screen pt-20 pb-28 px-4 sm:px-6">
-      <div className="max-w-6xl mx-auto">
+    <div className="grid-bg min-h-screen px-4 pb-28 pt-20 sm:px-6">
+      <div className="mx-auto max-w-6xl">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-1">
-            <span className="font-mono text-xs text-cyan-400 uppercase tracking-widest font-bold">Career Tree</span>
+        <div className="relative mb-8">
+          <AmbientGradient
+            variant="burgundy"
+            className="-left-20 -top-28 h-64 w-64 opacity-70"
+          />
+          <div className="relative">
+            <p className="mb-2 text-eyebrow font-semibold uppercase text-coral">Career Tree</p>
+            <h1 className="font-display text-h1 font-bold text-text-primary">
+              {rootNode ? (
+                <>
+                  <span className="text-text-secondary">Exploring from</span>{' '}
+                  <span className="text-gradient-crimson">{rootNode.label}</span>
+                </>
+              ) : (
+                'Choose Your Starting Point'
+              )}
+            </h1>
           </div>
-          <h1 className="font-mono text-2xl sm:text-3xl font-bold text-white">
-            {rootNode ? (
-              <>
-                <span className="text-slate-400">Exploring from</span>{' '}
-                <span className="text-cyan-400">{rootNode.label}</span>
-              </>
-            ) : (
-              'Choose Your Starting Point'
-            )}
-          </h1>
         </div>
 
         {/* Search to change root */}
@@ -69,60 +98,116 @@ export default function Tree() {
         {/* Current level label */}
         {activeNode && (
           <div className="mb-5 flex items-center gap-3">
-            <div className="w-px h-6 bg-cyan-400/40" />
+            <div className="h-6 w-px bg-coral/50" />
             <div>
-              <p className="text-xs text-slate-500 font-medium">Showing paths after</p>
-              <p className="text-cyan-400 font-semibold text-sm">{activeNode.label}</p>
+              <p className="text-xs font-medium text-text-muted">Showing paths after</p>
+              <p className="text-sm font-semibold text-coral">{activeNode.label}</p>
             </div>
           </div>
         )}
 
         {/* Loading */}
         {loading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            role="status"
+            aria-label="Loading career paths"
+          >
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="skeleton h-52 rounded-xl" />
+              <SkeletonCard key={i} />
             ))}
           </div>
         )}
 
         {/* Error */}
         {error && !loading && (
-          <div className="card p-6 text-center border-red-500/30">
-            <div className="text-3xl mb-3">⚠️</div>
-            <p className="text-red-400 text-sm">{error}</p>
-          </div>
+          <ErrorState
+            title="Couldn't load career paths"
+            description={error}
+            action={<Button onClick={handleRetryChildren}>Try Again</Button>}
+          />
         )}
 
-        {/* No children / leaf node */}
+        {/* No stored children: offer explicit AI generation or show terminal state */}
         {!loading && !error && currentChildren.length === 0 && selectedPath.length > 0 && (
-          <div className="card p-10 text-center border-dashed border-cyan-900/60">
-            <div className="text-4xl mb-4 animate-float">🎯</div>
-            <h3 className="text-white font-bold text-lg mb-2">You've reached a skill level!</h3>
-            <p className="text-slate-400 text-sm mb-6">
-              <span className="text-cyan-400 font-semibold">{activeNode?.label}</span> is a final node on this career path.
-              Click "Summarise My Path" to get your personalised career report.
-            </p>
-            <button onClick={handleSummarise} className="btn-amber mx-auto">
-              ✨ Summarise My Path
-            </button>
-          </div>
+          canGenerate || generating || generationError ? (
+            <Card variant="outline" className="border-dashed p-10 text-center">
+              <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl border border-border bg-surface-raised text-coral">
+                <Compass className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h3 className="font-display text-h4 font-semibold text-text-primary">
+                No Saved Next Steps Yet
+              </h3>
+              <p className="mx-auto mt-2 max-w-md text-body-sm text-text-secondary">
+                The saved career tree ends at{' '}
+                <span className="font-semibold text-coral">{activeNode?.label}</span>. You can
+                ask AI for suggested next steps or summarise your path now.
+              </p>
+              {generationError && (
+                <Alert
+                  variant="warning"
+                  title="AI suggestions are unavailable right now"
+                  className="mx-auto mt-5 max-w-xl text-left"
+                >
+                  {generationError}
+                </Alert>
+              )}
+              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+                {canGenerate && (
+                  <Button
+                    type="button"
+                    onClick={handleGenerate}
+                    disabled={generating}
+                    loading={generating}
+                    id="generate-children-btn"
+                  >
+                    {!generating && <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                    {generating
+                      ? 'Generating suggestions...'
+                      : generationError
+                        ? 'Retry AI Suggestions'
+                        : 'Suggest Next Steps with AI'}
+                  </Button>
+                )}
+                <Button type="button" variant="accent" onClick={handleSummarise}>
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  Summarise My Path
+                </Button>
+              </div>
+            </Card>
+          ) : (
+            <EmptyState
+              icon={Target}
+              title="You've reached the end of this path"
+              description={
+                <>
+                  <span className="font-semibold text-coral">{activeNode?.label}</span> is a
+                  final node on this career path. Click &ldquo;Summarise My Path&rdquo; to get
+                  your personalised career report.
+                </>
+              }
+              action={
+                <Button variant="accent" onClick={handleSummarise}>
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  Summarise My Path
+                </Button>
+              }
+            />
+          )
         )}
 
         {/* Empty start state */}
         {!loading && !rootNode && currentChildren.length === 0 && (
-          <div className="card p-10 text-center border-dashed border-cyan-900/60">
-            <div className="text-5xl mb-4 animate-float">🧭</div>
-            <h3 className="text-white font-bold text-lg mb-2">Search to Begin</h3>
-            <p className="text-slate-400 text-sm">
-              Use the search bar above to find your starting point — a class, subject, skill or job role.
-            </p>
-          </div>
+          <EmptyState
+            icon={Compass}
+            title="Search to Begin"
+            description="Use the search bar above to find your starting point — a class, subject, skill or job role."
+          />
         )}
 
         {/* Node cards grid */}
         {!loading && currentChildren.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {currentChildren.map((node, idx) => (
               <div
                 key={node._id}
@@ -138,25 +223,22 @@ export default function Tree() {
         {/* Path depth indicator */}
         {selectedPath.length > 1 && (
           <div className="mt-8 flex items-center gap-3">
-            <div className="h-px flex-1 bg-cyan-900/30" />
-            <span className="text-xs text-slate-600 font-mono">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-xs text-text-muted">
               depth {selectedPath.length} / select a node to go deeper
             </span>
-            <div className="h-px flex-1 bg-cyan-900/30" />
+            <div className="h-px flex-1 bg-border" />
           </div>
         )}
       </div>
 
       {/* Floating Summarise button */}
       {selectedPath.length >= 2 && (
-        <div className="fixed bottom-6 right-6 z-50">
-          <button
-            onClick={handleSummarise}
-            className="btn-amber shadow-2xl shadow-amber-500/30 animate-glow px-6 py-3 text-base rounded-xl"
-            id="summarise-path-btn"
-          >
-            ✨ Summarise My Path
-          </button>
+        <div className="fixed bottom-6 right-6 z-40">
+          <Button onClick={handleSummarise} size="lg" id="summarise-path-btn">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Summarise My Path
+          </Button>
         </div>
       )}
     </div>

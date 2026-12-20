@@ -50,11 +50,11 @@ const summarySchema = {
  * Helper to call Gemini AI with exponential backoff retries for 503/429 errors.
  */
 async function callAIWithRetry(prompt, schema) {
-  if (!process.env.GEMINI_API_KEY) throw new AIRequestError();
+  if (!process.env.GEMINI_API_KEY) throw new AIRequestError('AI_AUTH_FAILED');
   return requestAI(async (signal) => {
     ai ||= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+      model: process.env.GEMINI_MODEL || 'gemini-flash-latest',
       contents: prompt,
       config: {
         abortSignal: signal,
@@ -63,7 +63,11 @@ async function callAIWithRetry(prompt, schema) {
         responseSchema: schema,
       }
     });
-    return JSON.parse(response.text);
+    try {
+      return JSON.parse(response.text);
+    } catch {
+      throw new AIRequestError('AI_INVALID_RESPONSE');
+    }
   });
 }
 
@@ -81,7 +85,7 @@ The category must be one of: 'class', 'stream', 'subject', 'branch', 'job', 'ski
 /**
  * Generate a list of child nodes based on a parent node.
  */
-async function generateChildNodes(parentNode) {
+async function generateChildNodes(parentNode, allowedCategories) {
   const prompt = `You are a career counseling assistant. A user is looking at the following career node:
 Label: ${parentNode.label}
 Category: ${parentNode.category}
@@ -90,7 +94,7 @@ Description: ${parentNode.description}
 Generate 3 to 5 logical next steps or child options (nodes) for a student exploring this path.
 For example, if the parent is a 'stream' like 'Science', the children could be 'subjects' or 'branches' or specific 'jobs'.
 If the parent is a 'job', the children could be 'skills' required or related specialized 'jobs'.
-The category must be one of: 'class', 'stream', 'subject', 'branch', 'job', 'skill'.`;
+Use only these next-step categories: ${allowedCategories.join(', ')}. Do not repeat the parent.`;
 
   return callAIWithRetry(prompt, nodeSchema);
 }

@@ -72,10 +72,11 @@ test('development entry forces development and startup never seeds or connects w
     let listens = 0;
     const fakeProcess = { env: configured ? { DEV_MONGO_URI: testUri } : {} };
     const dependencies = {
-      './app': { createApp: () => ({ listen() { listens++; } }) },
+      './app': { createApp: () => ({ locals: {}, listen() { listens++; } }) },
       mongoose: { connect: async uri => { assert.equal(uri, testUri); connections++; } },
       dotenv: { config() {} },
       './config/database': { getDatabaseUri: () => getDatabaseUri(fakeProcess.env) },
+      './utils/generatedNodes': { generationIndexReady: async () => true },
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), {
       process: fakeProcess,
@@ -90,6 +91,33 @@ test('development entry forces development and startup never seeds or connects w
     assert.equal(listens, configured ? 1 : 0);
     assert.equal(fakeProcess.exitCode, configured ? undefined : 1);
   }
+});
+
+test('production startup disables index auto-creation and warns when node generation is unavailable', async () => {
+  let connectOptions;
+  let producesWarning = false;
+  const fakeProcess = { env: { NODE_ENV: 'production', MONGO_URI: 'mongodb://db.example.test/prod' } };
+  const dependencies = {
+    './app': { createApp: () => ({ locals: {}, listen() {} }) },
+    mongoose: { connect: async (uri, options) => { connectOptions = options; } },
+    dotenv: { config() {} },
+    './config/database': { getDatabaseUri: () => fakeProcess.env.MONGO_URI },
+    './utils/generatedNodes': { generationIndexReady: async production => { assert.equal(production, true); return false; } },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), {
+    process: fakeProcess,
+    console: { log() {}, error() {}, warn: message => { producesWarning = /disabled/.test(message); } },
+    require: name => {
+      assert.ok(Object.hasOwn(dependencies, name), `Unexpected startup dependency: ${name}`);
+      return dependencies[name];
+    },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(connectOptions.serverSelectionTimeoutMS, 10000);
+  assert.equal(connectOptions.autoIndex, false);
+  assert.equal(connectOptions.autoCreate, false);
+  assert.equal(producesWarning, true);
+  assert.equal(fakeProcess.exitCode, undefined);
 });
 
 test('search parser validates types and bounds and treats special characters literally', () => {
@@ -123,23 +151,37 @@ test('search HTTP endpoint handles special characters with an isolated database'
   assert.deepEqual(await blank.json(), []);
 });
 
-test('AI failure contracts preserve search and summary fallbacks and sanitize node errors', async () => {
+test('AI failure contracts keep stored browsing available, sanitize node errors and fall back for summaries', async () => {
   const node = await Node.create({ label: 'Test career', category: 'job' });
+  const stored = await fetch(`${base}/nodes/${node._id}`);
+  assert.equal(stored.status, 200);
+  assert.equal(stored.headers.get('x-can-generate'), 'true');
+  assert.deepEqual(await stored.json(), []);
+  const callsBefore = aiCalls;
   for (const timeout of [false, true]) {
     aiError = new AIRequestError(timeout);
-    const response = await fetch(`${base}/nodes/${node._id}`);
+    const response = await fetch(`${base}/nodes/${node._id}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
     assert.equal(response.status, timeout ? 504 : 503);
     const body = await response.json();
     assert.equal(body.code, timeout ? 'AI_TIMEOUT' : 'AI_UNAVAILABLE');
+    assert.equal(JSON.stringify(body).includes('private'), false);
     const summary = await fetch(`${base}/summary`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nodeIds: [String(node._id)] }),
     });
     assert.equal(summary.status, 200);
-    assert.ok((await summary.json()).careerOutcomes.length);
+    const report = await summary.json();
+    assert.ok(report.careerOutcomes.length);
+    assert.equal(report.fallback, timeout ? 'AI_TIMEOUT' : 'AI_UNAVAILABLE');
   }
+  assert.equal(aiCalls, callsBefore + 4);
   assert.equal(await Summary.countDocuments(), 2);
+  assert.equal(await Node.countDocuments({ parentId: node._id }), 0);
 });
 
 test('AI requests retry transient errors, sanitize failures and abort on deadline', async () => {

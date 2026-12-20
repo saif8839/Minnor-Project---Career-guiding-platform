@@ -1,13 +1,25 @@
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { clearSummary } from '../store/slices/summarySlice';
+import {
+  ArrowLeft,
+  ClipboardList,
+  GraduationCap,
+  Network,
+  RotateCcw,
+} from 'lucide-react';
+import { clearSummary, fetchSummary } from '../store/slices/summarySlice';
 import { resetTree } from '../store/slices/treeSlice';
 import SummaryTimeline from '../components/SummaryTimeline';
+import Alert from '../components/ui/Alert';
+import AmbientGradient from '../components/ui/AmbientGradient';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import { EmptyState, ErrorState } from '../components/ui/States';
 
 export default function Summary() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { data, loading, error } = useSelector((s) => s.summary);
+  const { data, loading, error, requestedNodeIds } = useSelector((s) => s.summary);
 
   const handleReset = () => {
     dispatch(clearSummary());
@@ -16,70 +28,137 @@ export default function Summary() {
   };
 
   return (
-    <div className="min-h-screen pt-24 pb-16 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto">
+    <div className="grid-bg min-h-screen px-4 pb-16 pt-24 sm:px-6">
+      <div className="mx-auto max-w-3xl">
         {/* Header */}
-        <div className="mb-10">
-          <div className="flex items-center gap-3 mb-2">
-            <button
-              onClick={() => navigate('/tree')}
-              className="text-slate-500 hover:text-cyan-400 transition-colors text-sm flex items-center gap-1.5"
-            >
-              ← Back to Tree
-            </button>
+        <div className="relative mb-10">
+          <AmbientGradient
+            variant="burgundy"
+            className="-left-24 -top-28 h-64 w-64 opacity-70"
+          />
+          <div className="relative">
+            <div className="mb-2 flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate('/tree')}
+                className="-ml-3"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to Tree
+              </Button>
+            </div>
+            <h1 className="mb-2 font-display text-h1 font-bold text-text-primary">
+              Your Career <span className="text-gradient-crimson">Path Summary</span>
+            </h1>
+            <p className="text-body-sm text-text-secondary">
+              Based on your selections, here is your personalised career roadmap.
+            </p>
           </div>
-          <h1 className="font-mono text-2xl sm:text-3xl font-bold text-white mb-2">
-            Your Career <span className="text-cyan-400">Path Summary</span>
-          </h1>
-          <p className="text-slate-400 text-sm">
-            Based on your selections, here is your personalised career roadmap.
-          </p>
         </div>
 
         {/* No data yet */}
         {!data && !loading && (
-          <div className="card p-10 text-center border-dashed border-cyan-900/60">
-            <div className="text-5xl mb-4 animate-float">📋</div>
-            <h3 className="text-white font-bold text-lg mb-2">{error ? 'Could not generate summary' : 'No Summary Yet'}</h3>
-            <p className="text-slate-400 text-sm mb-6">
-              {error || 'Go back to the Career Tree and select a path, then click "Summarise My Path".'}
-            </p>
-            <button onClick={() => navigate('/tree')} className="btn-cyan mx-auto">
-              🌳 Go to Career Tree
-            </button>
-          </div>
+          error ? (
+            <ErrorState
+              title="Could not generate summary"
+              description={error}
+              action={
+                <>
+                  {requestedNodeIds?.length > 0 && (
+                    <Button
+                      type="button"
+                      onClick={() => dispatch(fetchSummary({ nodeIds: requestedNodeIds }))}
+                    >
+                      Try Again
+                    </Button>
+                  )}
+                  <Button variant="secondary" onClick={() => navigate('/tree')}>
+                    <Network className="h-4 w-4" aria-hidden="true" />
+                    Go to Career Tree
+                  </Button>
+                </>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={ClipboardList}
+              title="No Summary Yet"
+              description='Go back to the Career Tree and select a path, then click "Summarise My Path".'
+              action={
+                <Button variant="secondary" onClick={() => navigate('/tree')}>
+                  <Network className="h-4 w-4" aria-hidden="true" />
+                  Go to Career Tree
+                </Button>
+              }
+            />
+          )
         )}
 
         {/* Summary content */}
         {(data || loading) && (
           <>
+            {data?.fallback && (
+              <Alert
+                variant="warning"
+                title="AI guidance is temporarily unavailable."
+                className="mb-6"
+                actions={
+                  requestedNodeIds?.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => dispatch(fetchSummary({ nodeIds: requestedNodeIds }))}
+                      disabled={loading}
+                      id="retry-summary-btn"
+                    >
+                      Retry AI Summary
+                    </Button>
+                  )
+                }
+              >
+                Showing a standard career summary for your selected path instead.
+              </Alert>
+            )}
+
             {/* Path label banner */}
             {data?.pathLabel && (
-              <div className="glass rounded-xl p-5 mb-8 border border-cyan-400/20">
-                <p className="text-xs text-cyan-400 font-mono font-bold uppercase tracking-widest mb-1">
+              <Card variant="glass" className="mb-8 p-5">
+                <p className="mb-1 text-eyebrow font-semibold uppercase text-coral">
                   Chosen Path
                 </p>
-                <h2 className="text-white font-bold text-lg leading-relaxed">{data.pathLabel}</h2>
-              </div>
+                <h2 className="font-display text-h4 font-bold leading-relaxed text-text-primary">
+                  {data.pathLabel}
+                </h2>
+              </Card>
             )}
 
             <SummaryTimeline />
 
             {/* Actions */}
             {data && (
-              <div className="mt-10 flex flex-col sm:flex-row gap-4 pt-8 border-t border-cyan-900/30">
-                <button onClick={() => navigate('/tree')} className="btn-outline flex-1 justify-center">
-                  ← Explore More Paths
-                </button>
-                <button onClick={() => navigate('/experts')} className="btn-cyan flex-1 justify-center">
-                  🎓 Meet Mentor Experts
-                </button>
-                <button
-                  onClick={handleReset}
-                  className="flex-1 py-2.5 rounded-lg border border-slate-700 text-slate-400 hover:text-white hover:border-slate-500 transition-all text-sm font-medium text-center"
+              <div className="mt-10 flex flex-col gap-4 border-t border-border pt-8 sm:flex-row">
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => navigate('/tree')}
                 >
-                  🔄 Start Over
-                </button>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Explore More Paths
+                </Button>
+                <Button
+                  variant="primary"
+                  className="flex-1"
+                  onClick={() => navigate('/experts')}
+                >
+                  <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                  Meet Mentor Experts
+                </Button>
+                <Button variant="ghost" className="flex-1" onClick={handleReset}>
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Start Over
+                </Button>
               </div>
             )}
           </>

@@ -4,6 +4,8 @@ const helmet = require('helmet');
 const cors = require('cors');
 const { createLimit } = require('./middleware/rateLimits');
 const { ValidationError } = require('./utils/validation');
+const { createGenerationCache } = require('./utils/generationCache');
+const { AIRequestError } = require('./utils/aiRequest');
 
 function createApp(env = process.env) {
   const app = express();
@@ -34,11 +36,13 @@ function createApp(env = process.env) {
   app.use(cors({
     origin: [...origins], credentials: true, methods: ['GET', 'HEAD', 'POST'],
     allowedHeaders: ['Authorization', 'Content-Type'],
-    exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy'],
+    exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'X-Can-Generate'],
   }));
   app.use('/api', createLimit('API', env.API_RATE_LIMIT, 180, 1));
   app.use('/api/auth', createLimit('authentication', env.AUTH_RATE_LIMIT, 40, 15));
   app.locals.aiLimiter = createLimit('AI', env.AI_RATE_LIMIT, 10, 1);
+  app.locals.generate = createGenerationCache();
+  app.locals.nodeGenerationReady = env.NODE_ENV !== 'production';
   app.use('/api', express.json({ limit: '16kb' }));
   app.use('/api', (req, res, next) => {
     const search = /^\/search\/?$/i.test(req.path);
@@ -63,6 +67,7 @@ function createApp(env = process.env) {
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err instanceof ValidationError) return res.status(400).json({ error: err.message, code: err.code });
+    if (err instanceof AIRequestError) return res.status(err.status).json({ error: err.message, code: err.code });
     // Parser and routing errors can include raw input. Never serialize them.
     const errors = {
       400: ['Malformed request.', 'BAD_REQUEST'],
