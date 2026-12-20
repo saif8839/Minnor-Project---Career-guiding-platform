@@ -1,24 +1,39 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout } from '../store/slices/authSlice';
-import { resetTree } from '../store/slices/treeSlice';
+import { logoutUser, restoreSession } from '../store/slices/authSlice';
+import { isApprovedExpert, isPendingExpert } from '../utils/expertAccess';
 import { useState } from 'react';
 
 export default function Navbar() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, user } = useSelector((s) => s.auth);
+  const { isAuthenticated, user, initialized, restoreFailed } = useSelector((s) => s.auth);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const approvedExpert = isApprovedExpert(user);
+  const pendingExpert = isPendingExpert(user);
+
   const handleLogout = () => {
-    dispatch(logout());
-    dispatch(resetTree());
+    dispatch(logoutUser());
     navigate('/');
     setMenuOpen(false);
   };
 
   const isActive = (path) => location.pathname === path;
+
+  const statusBadge = (
+    <>
+      {approvedExpert && (
+        <span className="chip chip-amber text-[10px] py-0.5 px-2">Expert</span>
+      )}
+      {pendingExpert && (
+        <span className="chip text-[10px] py-0.5 px-2 bg-slate-800/60 text-slate-300 border border-slate-700">
+          Pending review
+        </span>
+      )}
+    </>
+  );
 
   const navLink = (to, label) => (
     <Link
@@ -57,16 +72,25 @@ export default function Navbar() {
 
         {/* Auth actions */}
         <div className="hidden md:flex items-center gap-3">
-          {isAuthenticated ? (
+          {!initialized ? (
+            <div className="skeleton h-8 w-28 rounded-lg" aria-label="Restoring session" />
+          ) : restoreFailed ? (
+            <>
+              <button onClick={() => dispatch(restoreSession())} className="btn-outline text-sm py-1.5 px-4">
+                Retry session
+              </button>
+              <button onClick={handleLogout} className="text-xs text-slate-400 hover:text-cyan-400 px-2">
+                Sign out
+              </button>
+            </>
+          ) : isAuthenticated ? (
             <>
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-400/5 border border-cyan-900/50">
                 <div className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
                   {user?.name?.[0]?.toUpperCase() || 'U'}
                 </div>
                 <span className="text-xs text-slate-300 font-medium">{user?.name || 'User'}</span>
-                {user?.role === 'expert' && (
-                  <span className="chip chip-amber text-[10px] py-0.5 px-2">Expert</span>
-                )}
+                {statusBadge}
               </div>
               <button onClick={handleLogout} className="btn-outline text-sm py-1.5 px-4">
                 Logout
@@ -84,6 +108,7 @@ export default function Navbar() {
         <button
           className="md:hidden text-slate-400 hover:text-cyan-400 p-2"
           onClick={() => setMenuOpen(!menuOpen)}
+          aria-label="Toggle menu"
         >
           <div className={`w-5 h-0.5 bg-current mb-1 transition-all ${menuOpen ? 'rotate-45 translate-y-1.5' : ''}`} />
           <div className={`w-5 h-0.5 bg-current mb-1 transition-all ${menuOpen ? 'opacity-0' : ''}`} />
@@ -99,8 +124,25 @@ export default function Navbar() {
           {navLink('/experts', 'Mentors')}
           {isAuthenticated && navLink('/summary', 'My Path')}
           <div className="border-t border-cyan-900/40 pt-3 mt-2 flex flex-col gap-2">
-            {isAuthenticated ? (
-              <button onClick={handleLogout} className="btn-outline text-sm py-2 w-full text-center">Logout</button>
+            {!initialized ? (
+              <div className="skeleton h-9 w-full rounded-lg" aria-label="Restoring session" />
+            ) : restoreFailed ? (
+              <>
+                <button onClick={() => { setMenuOpen(false); dispatch(restoreSession()); }} className="btn-outline text-sm py-2 w-full text-center">
+                  Retry session
+                </button>
+                <button onClick={handleLogout} className="text-xs text-slate-400 hover:text-cyan-400 py-1">
+                  Sign out
+                </button>
+              </>
+            ) : isAuthenticated ? (
+              <>
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-cyan-400/5 border border-cyan-900/50">
+                  <span className="text-xs text-slate-300 font-medium">{user?.name || 'User'}</span>
+                  {statusBadge}
+                </div>
+                <button onClick={handleLogout} className="btn-outline text-sm py-2 w-full text-center">Logout</button>
+              </>
             ) : (
               <>
                 <Link to="/login" className="btn-outline text-sm py-2 text-center" onClick={() => setMenuOpen(false)}>Login</Link>

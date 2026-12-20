@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axiosInstance from '../../api/axios';
+import axiosInstance from '../../api/axios.js';
 
 export const fetchSummary = createAsyncThunk('summary/fetch', async ({ nodeIds, userId }, { rejectWithValue }) => {
   try {

@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchExperts, uploadExpert, clearUploadStatus } from '../store/slices/expertSlice';
+import { requestExpert } from '../store/slices/authSlice';
+import { isApprovedExpert, isPendingExpert } from '../utils/expertAccess';
 import ExpertCard from '../components/ExpertCard';
 
 export default function Experts() {
   const dispatch = useDispatch();
   const { experts, loading, error } = useSelector((s) => s.experts);
-  const { isAuthenticated, role } = useSelector((s) => s.auth);
+  const { isAuthenticated, user, loading: authLoading, error: authError } = useSelector((s) => s.auth);
+  const approvedExpert = isApprovedExpert(user);
+  const pendingExpert = isPendingExpert(user);
+  const canRequestExpert = isAuthenticated && !approvedExpert && !pendingExpert;
 
   const [showUpload, setShowUpload] = useState(false);
   const [form, setForm] = useState({ name: '', field: '', bio: '', videoUrl: '' });
@@ -44,7 +49,7 @@ export default function Experts() {
               Real professionals sharing guidance on career paths they've been through.
             </p>
           </div>
-          {isAuthenticated && role === 'expert' && (
+          {approvedExpert && (
             <button
               onClick={() => setShowUpload(!showUpload)}
               className="btn-amber flex-shrink-0"
@@ -55,8 +60,41 @@ export default function Experts() {
           )}
         </div>
 
-        {/* Upload form (expert only) */}
-        {showUpload && isAuthenticated && role === 'expert' && (
+        {/* Pending / request mentor access */}
+        {isAuthenticated && pendingExpert && (
+          <div className="card p-5 mb-8 border-amber-400/20 flex items-start gap-3">
+            <span className="text-xl">⏳</span>
+            <div>
+              <h2 className="text-white font-bold text-sm">Mentor verification pending</h2>
+              <p className="text-slate-400 text-sm mt-1">
+                Your request is awaiting review. You will be able to upload mentor videos once approved.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {canRequestExpert && (
+          <div className="card p-5 mb-8 border-cyan-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-white font-bold text-sm">Want to mentor students?</h2>
+              <p className="text-slate-400 text-sm mt-1">
+                Request mentor access. Approved mentors can share video guidance.
+              </p>
+              {authError && <p className="text-red-400 text-sm mt-2">{authError}</p>}
+            </div>
+            <button
+              onClick={() => dispatch(requestExpert())}
+              disabled={authLoading}
+              className="btn-outline text-sm flex-shrink-0"
+              id="request-expert-btn"
+            >
+              {authLoading ? 'Submitting...' : 'Request mentor access'}
+            </button>
+          </div>
+        )}
+
+        {/* Upload form (approved experts only) */}
+        {showUpload && approvedExpert && (
           <div className="card p-6 mb-8 border-amber-400/20 animate-fade-in-up">
             <h2 className="text-white font-bold text-lg mb-5 flex items-center gap-2">
               <span>📹</span> Upload Mentor Video

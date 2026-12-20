@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axiosInstance from '../../api/axios';
+import axiosInstance from '../../api/axios.js';
 
 export const fetchChildren = createAsyncThunk('tree/fetchChildren', async (nodeId, { rejectWithValue }) => {
   try {

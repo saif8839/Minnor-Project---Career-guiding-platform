@@ -1,9 +1,10 @@
 import { configureStore } from '@reduxjs/toolkit';
-import authReducer from './slices/authSlice';
-import treeReducer from './slices/treeSlice';
-import searchReducer from './slices/searchSlice';
-import summaryReducer from './slices/summarySlice';
-import expertReducer from './slices/expertSlice';
+import authReducer, { logoutUser } from './slices/authSlice.js';
+import treeReducer from './slices/treeSlice.js';
+import searchReducer from './slices/searchSlice.js';
+import summaryReducer from './slices/summarySlice.js';
+import expertReducer from './slices/expertSlice.js';
+import { setUnauthorizedHandler } from '../api/axios.js';
 
 const store = configureStore({
   reducer: {
@@ -14,5 +15,8 @@ const store = configureStore({
     experts: expertReducer,
   },
 });
+
+// A rejected or expired token clears stored credentials and user-specific state.
+setUnauthorizedHandler(() => store.dispatch(logoutUser()));
 
 export default store;

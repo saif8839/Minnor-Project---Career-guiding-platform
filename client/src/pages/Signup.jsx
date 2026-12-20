@@ -8,7 +8,8 @@ export default function Signup() {
   const navigate = useNavigate();
   const { loading, error, isAuthenticated } = useSelector((s) => s.auth);
 
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'student' });
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [requestExpert, setRequestExpert] = useState(false);
 
   useEffect(() => {
     if (isAuthenticated) navigate('/');
@@ -17,7 +18,7 @@ export default function Signup() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    dispatch(registerUser(form));
+    dispatch(registerUser({ ...form, requestExpert }));
   };
 
   return (
@@ -74,7 +75,7 @@ export default function Signup() {
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="Min 6 characters"
+                placeholder="Min 8 chars, letters & numbers"
                 required
                 minLength={6}
                 className="w-full bg-[#0A0E1A] border border-cyan-900/60 rounded-lg px-4 py-3 text-white placeholder-slate-600 text-sm focus:outline-none focus:border-cyan-400 transition-colors"
@@ -87,24 +88,32 @@ export default function Signup() {
                 I am a...
               </label>
               <div className="grid grid-cols-2 gap-3">
-                {['student', 'expert'].map((r) => (
+                {[
+                  { value: false, label: '🎒 Student' },
+                  { value: true, label: '🎓 Mentor' },
+                ].map(({ value, label }) => (
                   <button
-                    key={r}
+                    key={label}
                     type="button"
-                    onClick={() => setForm({ ...form, role: r })}
-                    className={`py-3 rounded-lg text-sm font-semibold border transition-all capitalize ${
-                      form.role === r
-                        ? r === 'student'
-                          ? 'bg-cyan-400/10 border-cyan-400 text-cyan-400'
-                          : 'bg-amber-400/10 border-amber-400 text-amber-400'
+                    onClick={() => setRequestExpert(value)}
+                    className={`py-3 rounded-lg text-sm font-semibold border transition-all ${
+                      requestExpert === value
+                        ? value
+                          ? 'bg-amber-400/10 border-amber-400 text-amber-400'
+                          : 'bg-cyan-400/10 border-cyan-400 text-cyan-400'
                         : 'bg-transparent border-slate-700 text-slate-400 hover:border-slate-500'
                     }`}
-                    id={`role-${r}`}
+                    id={value ? 'role-expert' : 'role-student'}
                   >
-                    {r === 'student' ? '🎒 Student' : '🎓 Expert'}
+                    {label}
                   </button>
                 ))}
               </div>
+              {requestExpert && (
+                <p className="text-slate-500 text-xs mt-2">
+                  Mentor accounts require approval before uploading videos.
+                </p>
+              )}
             </div>
 
             {error && (

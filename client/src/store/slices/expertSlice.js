@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axiosInstance from '../../api/axios';
+import axiosInstance from '../../api/axios.js';
 
 export const fetchExperts = createAsyncThunk('experts/fetch', async (_, { rejectWithValue }) => {
   try {
@@ -29,6 +29,12 @@ const expertSlice = createSlice({
   },
   reducers: {
     clearUploadStatus: (state) => { state.uploadStatus = null; },
+    resetExperts: (state) => {
+      state.experts = [];
+      state.uploadStatus = null;
+      state.loading = false;
+      state.error = null;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -55,5 +61,5 @@ const expertSlice = createSlice({
   },
 });
 
-export const { clearUploadStatus } = expertSlice.actions;
+export const { clearUploadStatus, resetExperts } = expertSlice.actions;
 export default expertSlice.reducer;

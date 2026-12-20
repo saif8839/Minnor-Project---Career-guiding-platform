@@ -127,10 +127,59 @@ default `/api`, separate-host example `https://<api-host>/api`.
   not guaranteed duplicate-free.
 - The frontend host needs SPA fallback routing for URLs such as `/tree`.
 
+## Authentication and expert approval
+
+- JWTs remain bearer tokens (`Authorization: Bearer ...`, 7-day expiry, unique
+  `jti` per login) stored in `localStorage` as `pf_token`. On startup the client
+  calls `GET /api/auth/me` while showing a restoring state; `ProtectedRoute`
+  does not redirect during that window. A 401 for the current token clears the
+  stored token, Redux auth state and the user-specific frontend slices (tree,
+  summary, search, experts). Failed login/registration responses never clear a
+  session, 401s from outdated requests cannot invalidate a newer token, and
+  network/timeout failures while restoring keep the token and show a retry
+  action instead of treating the credentials as invalid.
+- Registration accepts `name`, `email`, `password` and optional
+  `requestExpert: true`. Client-supplied `role` or `expertStatus` values are
+  ignored. Emails are trimmed and lowercased. New passwords need at least 8
+  characters, at most 72 bytes, and at least one letter and one number. Login
+  does not apply composition rules, so existing accounts keep working.
+- `User.expertStatus` is one of `none`, `pending`, `approved`, `rejected`.
+  `role` becomes `expert` only after approval. Students can request mentor
+  access with `POST /api/auth/request-expert`. Only approved experts can call
+  `POST /api/experts/upload`.
+- Auth endpoints return `{ error, code }` for failures and never include password
+  hashes. Distinct codes: `TOKEN_MISSING`, `TOKEN_EXPIRED`, `TOKEN_INVALID`,
+  `EMAIL_TAKEN`, `INVALID_CREDENTIALS`, `EXPERT_APPROVAL_REQUIRED`,
+  `EXPERT_REQUEST_PENDING`, `EXPERT_ALREADY_APPROVED`.
+
+### Expert approval in development
+
+```sh
+npm run approve-expert --prefix server -- --audit
+npm run approve-expert --prefix server -- someone@example.com
+npm run approve-expert --prefix server -- --reject someone@example.com
+```
+
+The tool refuses to run when `NODE_ENV=production`. There is no admin dashboard
+yet; that is reserved for a later phase.
+
+### Existing expert accounts (migration policy)
+
+Accounts created before expert approval existed have `role: "expert"` and either
+no `expertStatus` or `expertStatus: "none"`. They are **not** implicitly
+approved: uploads require `expertStatus: "approved"`, while their existing
+mentor records and public content remain visible and are never rewritten
+automatically. They can request verification through the normal mentor request
+flow (`POST /api/auth/request-expert`). `--audit` lists them as `legacy:`.
+Approving, rejecting or backfilling those records is an explicit operator action
+using the development tool above and is never performed automatically in
+production.
+
 ### Checks
 
 ```sh
 npm test --prefix server
+npm test --prefix client
 npm run lint --prefix client
 npm run build --prefix client
 ```

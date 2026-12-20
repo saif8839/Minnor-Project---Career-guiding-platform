@@ -7,6 +7,12 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true },
     role: { type: String, enum: ['student', 'expert'], default: 'student' },
+    // Legacy expert records have no expertStatus; see services/expertAccess.js.
+    expertStatus: {
+      type: String,
+      enum: ['none', 'pending', 'approved', 'rejected'],
+      default: 'none',
+    },
   },
   { timestamps: true }
 );

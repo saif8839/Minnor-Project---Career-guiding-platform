@@ -12,12 +12,12 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/experts/upload  (expert only)
+// POST /api/experts/upload  (approved experts only)
 router.post('/upload', authMiddleware, expertOnly, async (req, res) => {
   try {
     const { name, field, bio, videoUrl, avatar } = req.body;
     if (!name || !field || !videoUrl) {
-      return res.status(400).json({ error: 'Name, field and videoUrl are required' });
+      return res.status(400).json({ error: 'Name, field and videoUrl are required', code: 'VALIDATION_ERROR' });
     }
     const expert = await Expert.create({
       name,
