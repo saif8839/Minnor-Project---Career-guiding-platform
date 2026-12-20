@@ -26,7 +26,7 @@ router.post('/', async (req, res) => {
       advice = aiSummary.advice;
       estimatedTimeline = aiSummary.estimatedTimeline;
     } catch (aiErr) {
-      console.error('AI Summary generation failed, falling back to static:', aiErr);
+      console.warn('AI summary unavailable; using the existing static fallback.');
       careerOutcomes = generateOutcomes(lastNode);
       advice = generateAdvice(ordered);
       estimatedTimeline = generateTimeline(ordered);

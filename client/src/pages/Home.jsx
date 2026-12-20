@@ -16,11 +16,6 @@ const stats = [
   { value: '∞', label: 'Possibilities' },
 ];
 
-const popularSearches = [
-  '10th Class', '12th Class', 'Science', 'B.Tech CSE',
-  'Software Engineer', 'Data Scientist', 'MBBS', 'Python', 'React',
-];
-
 export default function Home() {
   const navigate = useNavigate();
   const { rootNode } = useSelector((s) => s.tree);

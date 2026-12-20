@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const { getDatabaseUri } = require('./config/database');
 
 dotenv.config();
 
@@ -42,25 +43,15 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/pathfinder';
 
 const startServer = async () => {
   try {
-    let uri = MONGO_URI;
-      const conn = await mongoose.connect(process.env.MONGO_URI);
-      console.log('✅ Local MongoDB connected' , conn.connection.name);
-      
-      // Check if we need to seed
-      const Node = require('./models/Node');
-      const nodeCount = await Node.countDocuments();
-      if (nodeCount === 0) {
-        console.log('🌱 Database is empty, seeding...');
-        const seed = require('./seed');
-        await seed();
-      }
+    await mongoose.connect(getDatabaseUri(), { serverSelectionTimeoutMS: 10000 });
+    console.log('✅ MongoDB connected');
     app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
   } catch (err) {
-    console.error('❌ Failed to start server:', err);
+    console.error('❌ Startup failed. Check database configuration and connectivity; credentials are not logged.');
+    process.exitCode = 1;
   }
 };
 

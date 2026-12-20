@@ -1,6 +1,7 @@
 const { GoogleGenAI, Type } = require('@google/genai');
+const { requestAI, AIRequestError } = require('./aiRequest');
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+let ai;
 
 const nodeSchema = {
   type: Type.ARRAY,
@@ -48,40 +49,22 @@ const summarySchema = {
 /**
  * Helper to call Gemini AI with exponential backoff retries for 503/429 errors.
  */
-async function callAIWithRetry(prompt, schema, maxRetries = 3) {
-  if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not set');
-
-  let lastError;
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-flash-latest',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: schema,
-        }
-      });
-      return JSON.parse(response.text);
-    } catch (error) {
-      lastError = error;
-      const isRetryable = error.status === 503 || error.status === 429 || error.message?.includes('503') || error.message?.includes('429');
-      
-      if (isRetryable && i < maxRetries - 1) {
-        let delay = Math.pow(2, i) * 1000; // 1s, 2s, 4s
-        const match = error.message?.match(/retry in ([\d\.]+)s/i);
-        if (match && match[1]) {
-           const requestedDelay = parseFloat(match[1]) * 1000;
-           delay = Math.min(requestedDelay + 500, 20000); 
-        }
-        console.warn(`AI request failed with ${error.status}. Retrying in ${delay}ms...`);
-        await new Promise(resolve => setTimeout(resolve, delay));
-      } else {
-        throw error;
+async function callAIWithRetry(prompt, schema) {
+  if (!process.env.GEMINI_API_KEY) throw new AIRequestError();
+  return requestAI(async (signal) => {
+    ai ||= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const response = await ai.models.generateContent({
+      model: 'gemini-flash-latest',
+      contents: prompt,
+      config: {
+        abortSignal: signal,
+        httpOptions: { timeout: 10000, retryOptions: { attempts: 1 } },
+        responseMimeType: 'application/json',
+        responseSchema: schema,
       }
-    }
-  }
-  throw lastError;
+    });
+    return JSON.parse(response.text);
+  });
 }
 
 /**
@@ -92,12 +75,7 @@ async function generateSearchNodes(query) {
 Generate 3 to 5 nodes related to this search query that could be starting points or direct answers for their career path.
 The category must be one of: 'class', 'stream', 'subject', 'branch', 'job', 'skill'.`;
 
-  try {
-    return await callAIWithRetry(prompt, nodeSchema);
-  } catch (error) {
-    console.error('Error generating search nodes:', error);
-    return []; // For search, returning empty array is fine (silent fail)
-  }
+  return callAIWithRetry(prompt, nodeSchema);
 }
 
 /**
@@ -114,12 +92,7 @@ For example, if the parent is a 'stream' like 'Science', the children could be '
 If the parent is a 'job', the children could be 'skills' required or related specialized 'jobs'.
 The category must be one of: 'class', 'stream', 'subject', 'branch', 'job', 'skill'.`;
 
-  try {
-    return await callAIWithRetry(prompt, nodeSchema);
-  } catch (error) {
-    console.error('Error generating child nodes:', error);
-    throw error; // Throw so the caller can return 500
-  }
+  return callAIWithRetry(prompt, nodeSchema);
 }
 
 /**
@@ -135,12 +108,7 @@ Generate a detailed career summary for this exact path.
 2. "advice": Provide a detailed, step-by-step breakdown of what the user needs to do at EACH node in this path. Be specific, actionable, and encouraging. Use multiple paragraphs for readability.
 3. "estimatedTimeline": Provide a realistic time estimate to complete this path.`;
 
-  try {
-    return await callAIWithRetry(prompt, summarySchema);
-  } catch (error) {
-    console.error('Error generating path summary:', error);
-    throw error;
-  }
+  return callAIWithRetry(prompt, summarySchema);
 }
 
 module.exports = {

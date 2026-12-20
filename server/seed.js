@@ -1,26 +1,30 @@
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
-dotenv.config();
+if (require.main === module) dotenv.config();
 
 const Node = require('./models/Node');
 const Expert = require('./models/Expert');
-
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/pathfinder';
+const { getDatabaseUri } = require('./config/database');
 
 async function createNode(label, description, icon, category, tags, parentId = null) {
-  return await Node.create({ label, description, icon, category, tags, parentId });
+  const now = new Date();
+  return Node.findOneAndUpdate(
+    { label, parentId },
+    { $setOnInsert: { label, description, icon, category, tags, parentId, createdAt: now, updatedAt: now } },
+    { upsert: true, returnDocument: 'after', runValidators: true, timestamps: false }
+  );
 }
 
-async function seed() {
-  if (mongoose.connection.readyState !== 1) {
-    await mongoose.connect(MONGO_URI);
-    console.log('✅ Connected to MongoDB');
+async function seed({ env = process.env, testUri } = {}) {
+  if (env.NODE_ENV === 'production') {
+    throw new Error('Seeding is disabled in production.');
   }
-
-  // Clear existing
-  await Node.deleteMany({});
-  await Expert.deleteMany({});
-  console.log('🗑  Cleared existing nodes and experts');
+  if (mongoose.connection.readyState !== 0) {
+    throw new Error('Seed requires a disconnected database connection.');
+  }
+  const uri = getDatabaseUri(env, { testUri });
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+  // Add missing fixtures only. Never clear collections or replace existing records.
 
   // ============================================
   // ROOT: 10th Class
@@ -141,7 +145,7 @@ async function seed() {
   // ============================================
   // EXPERTS
   // ============================================
-  await Expert.create([
+  const experts = [
     {
       name: 'Dr. Priya Sharma',
       field: 'Data Science & AI',
@@ -184,17 +188,29 @@ async function seed() {
       videoUrl: 'https://www.youtube.com/embed/G9Rlj0Oe_Js',
       avatar: 'AD',
     },
-  ]);
+  ];
+  for (const expert of experts) {
+    const now = new Date();
+    await Expert.updateOne(
+      { name: expert.name, videoUrl: expert.videoUrl },
+      { $setOnInsert: { ...expert, createdAt: now, updatedAt: now } },
+      { upsert: true, runValidators: true, timestamps: false }
+    );
+  }
 
   console.log('🌱 Seed complete!');
-  console.log(`   - Nodes created: ${await Node.countDocuments()}`);
-  console.log(`   - Experts created: ${await Expert.countDocuments()}`);
+  console.log(`   - Total nodes: ${await Node.countDocuments()}`);
+  console.log(`   - Total experts: ${await Expert.countDocuments()}`);
 }
 
 if (require.main === module) {
-  seed().then(() => mongoose.disconnect()).catch((err) => {
-    console.error('❌ Seed error:', err);
+  if (process.argv.length > 2) {
+    console.error('Seed accepts no flags. Destructive seeding is not supported.');
     process.exit(1);
+  }
+  seed().then(() => mongoose.disconnect()).catch((err) => {
+    console.error('❌ Seed refused or failed. Check the documented database requirements; credentials are not logged.');
+    mongoose.disconnect().finally(() => { process.exitCode = 1; });
   });
 }
 

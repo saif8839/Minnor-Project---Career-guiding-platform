@@ -5,7 +5,7 @@ import ExpertCard from '../components/ExpertCard';
 
 export default function Experts() {
   const dispatch = useDispatch();
-  const { experts, loading, error, uploadStatus } = useSelector((s) => s.experts);
+  const { experts, loading, error } = useSelector((s) => s.experts);
   const { isAuthenticated, role } = useSelector((s) => s.auth);
 
   const [showUpload, setShowUpload] = useState(false);
@@ -16,18 +16,15 @@ export default function Experts() {
     dispatch(fetchExperts());
   }, [dispatch]);
 
-  useEffect(() => {
-    if (uploadStatus === 'success') {
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    if (!form.name || !form.field || !form.videoUrl) return;
+    const result = await dispatch(uploadExpert(form));
+    if (uploadExpert.fulfilled.match(result)) {
       setForm({ name: '', field: '', bio: '', videoUrl: '' });
       setShowUpload(false);
       dispatch(clearUploadStatus());
     }
-  }, [uploadStatus, dispatch]);
-
-  const handleUpload = (e) => {
-    e.preventDefault();
-    if (!form.name || !form.field || !form.videoUrl) return;
-    dispatch(uploadExpert(form));
   };
 
   const fields = ['all', ...new Set(experts.map((e) => e.field))];

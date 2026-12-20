@@ -1,14 +1,13 @@
 const router = require('express').Router();
 const Node = require('../models/Node');
 const { generateSearchNodes } = require('../utils/ai');
+const { parseSearchQuery, escapeRegex } = require('../utils/searchQuery');
 
 // GET /api/search?q=query
 router.get('/', async (req, res) => {
   try {
-    const { q } = req.query;
-    if (!q || q.trim().length === 0) return res.json([]);
-
-    const query = q.trim();
+    const query = parseSearchQuery(req.query.q);
+    if (!query) return res.json([]);
     let results = [];
 
     // Try text search first
@@ -25,7 +24,7 @@ router.get('/', async (req, res) => {
 
     // Regex fallback / supplement
     if (results.length < 5) {
-      const regex = new RegExp(query, 'i');
+      const regex = new RegExp(escapeRegex(query), 'i');
       const regexResults = await Node.find({
         $or: [{ label: regex }, { tags: regex }, { category: regex }, { description: regex }],
       }).limit(10);
@@ -61,13 +60,15 @@ router.get('/', async (req, res) => {
           }
         }
       } catch (aiErr) {
-        console.error('AI Search generation failed:', aiErr);
+        console.warn('AI search unavailable; returning existing matches.');
       }
     }
 
     res.json(results.slice(0, 10));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status === 400 ? 400 : 500).json({
+      error: err.status === 400 ? err.message : 'Search failed. Please try again.',
+    });
   }
 });
 

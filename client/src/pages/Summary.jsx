@@ -8,7 +8,6 @@ export default function Summary() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { data, loading } = useSelector((s) => s.summary);
-  const { selectedPath } = useSelector((s) => s.tree);
 
   const handleReset = () => {
     dispatch(clearSummary());

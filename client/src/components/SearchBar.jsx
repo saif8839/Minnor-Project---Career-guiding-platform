@@ -8,7 +8,7 @@ import SearchDropdown from './SearchDropdown';
 export default function SearchBar({ large = false }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { query, loading } = useSelector((s) => s.search);
+  const { loading } = useSelector((s) => s.search);
   const [localQuery, setLocalQuery] = useState('');
   const debounceRef = useRef(null);
   const inputRef = useRef(null);

@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const Node = require('../models/Node');
 const { generateChildNodes } = require('../utils/ai');
+const { AIRequestError } = require('../utils/aiRequest');
 
 // GET /api/nodes - get all root nodes (parentId = null)
 router.get('/', async (req, res) => {
@@ -37,8 +38,9 @@ router.get('/:parentId', async (req, res) => {
           }
         }
       } catch (aiErr) {
-        console.error('AI Child node generation failed:', aiErr);
-        return res.status(503).json({ error: 'AI generation failed due to high demand. Please try again later.' });
+        const error = aiErr instanceof AIRequestError ? aiErr : new AIRequestError();
+        console.warn(`AI child generation unavailable (${error.code}).`);
+        return res.status(error.status).json({ error: error.message, code: error.code });
       }
     }
 
