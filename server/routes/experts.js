@@ -1,36 +1,27 @@
 const router = require('express').Router();
 const Expert = require('../models/Expert');
 const { authMiddleware, expertOnly } = require('../middleware/authMiddleware');
+const { validateFields, textField, ValidationError } = require('../utils/validation');
+const { youtubeEmbedUrl } = require('../utils/youtube');
 
-// GET /api/experts
 router.get('/', async (req, res) => {
-  try {
-    const experts = await Expert.find().sort({ createdAt: -1 });
-    res.json(experts);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  const experts = await Expert.find().sort({ createdAt: -1 }).lean();
+  res.json(experts.map(expert => ({ ...expert, videoUrl: youtubeEmbedUrl(expert.videoUrl) || '' })));
 });
 
-// POST /api/experts/upload  (approved experts only)
 router.post('/upload', authMiddleware, expertOnly, async (req, res) => {
-  try {
-    const { name, field, bio, videoUrl, avatar } = req.body;
-    if (!name || !field || !videoUrl) {
-      return res.status(400).json({ error: 'Name, field and videoUrl are required', code: 'VALIDATION_ERROR' });
-    }
-    const expert = await Expert.create({
-      name,
-      field,
-      bio: bio || '',
-      videoUrl,
-      avatar: avatar || '',
-      userId: req.user._id,
-    });
-    res.status(201).json(expert);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  validateFields(req.body, ['name', 'field', 'bio', 'avatar', 'videoUrl']);
+  const videoUrl = youtubeEmbedUrl(req.body.videoUrl);
+  if (!videoUrl) throw new ValidationError('Enter a supported YouTube link or video ID.', 'INVALID_VIDEO');
+  const expert = await Expert.create({
+    name: textField(req.body.name, 'name', 100),
+    field: textField(req.body.field, 'field', 120),
+    avatar: textField(req.body.avatar, 'avatar', 200, true),
+    bio: textField(req.body.bio, 'bio', 2000, true),
+    videoUrl,
+    userId: req.user._id,
+  });
+  res.status(201).json(expert);
 });
 
 module.exports = router;

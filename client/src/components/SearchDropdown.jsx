@@ -22,7 +22,7 @@ const categoryIcons = {
 
 export default function SearchDropdown({ onSelect }) {
   const dispatch = useDispatch();
-  const { results, dropdownOpen, loading } = useSelector((s) => s.search);
+  const { results, dropdownOpen, loading, error } = useSelector((s) => s.search);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export default function SearchDropdown({ onSelect }) {
       {!loading && results.length === 0 && (
         <div className="p-6 text-center">
           <div className="text-2xl mb-2">🔍</div>
-          <p className="text-slate-400 text-sm">No results found. Try a different term.</p>
+          <p className="text-slate-400 text-sm">{error || 'No results found. Try a different term.'}</p>
         </div>
       )}
 

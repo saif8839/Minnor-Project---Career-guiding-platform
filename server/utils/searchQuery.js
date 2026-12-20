@@ -1,9 +1,9 @@
+const { ValidationError } = require('./validation');
+
 function parseSearchQuery(q) {
   if (q === undefined) return '';
   if (typeof q !== 'string' || q.length > 100) {
-    const error = new Error('q must be a string of at most 100 characters.');
-    error.status = 400;
-    throw error;
+    throw new ValidationError('q must be a string of at most 100 characters.');
   }
   return q.trim();
 }

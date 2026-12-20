@@ -30,14 +30,16 @@ const searchSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(searchNodes.pending, (state) => { state.loading = true; state.dropdownOpen = true; })
+      .addCase(searchNodes.pending, (state) => { state.loading = true; state.error = null; state.dropdownOpen = true; })
       .addCase(searchNodes.fulfilled, (state, action) => {
         state.loading = false;
+        state.error = null;
         state.results = action.payload;
         state.dropdownOpen = action.payload.length > 0;
       })
       .addCase(searchNodes.rejected, (state, action) => {
         state.loading = false;
+        state.results = [];
         state.error = action.payload;
       });
   },

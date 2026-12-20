@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { isObjectId } = require('../utils/validation');
 const { isApprovedExpert } = require('../services/expertAccess');
 
 const authMiddleware = async (req, res, next) => {
@@ -22,6 +23,9 @@ const authMiddleware = async (req, res, next) => {
     return res.status(401).json({ error: 'Your session is invalid. Please sign in again.', code: 'TOKEN_INVALID' });
   }
 
+  if (!isObjectId(decoded?.id)) {
+    return res.status(401).json({ error: 'Your session is invalid. Please sign in again.', code: 'TOKEN_INVALID' });
+  }
   try {
     const user = await User.findById(decoded.id).select('-password');
     if (!user) {
@@ -30,7 +34,7 @@ const authMiddleware = async (req, res, next) => {
     req.user = user;
     return next();
   } catch (err) {
-    return res.status(401).json({ error: 'Your session is invalid. Please sign in again.', code: 'TOKEN_INVALID' });
+    return next(err);
   }
 };
 
@@ -45,4 +49,8 @@ const expertOnly = (req, res, next) => {
   });
 };
 
-module.exports = { authMiddleware, expertOnly };
+function optionalAuth(req, res, next) {
+  return req.headers.authorization === undefined ? next() : authMiddleware(req, res, next);
+}
+
+module.exports = { authMiddleware, optionalAuth, expertOnly };

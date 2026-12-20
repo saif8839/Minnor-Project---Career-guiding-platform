@@ -2,55 +2,46 @@ const router = require('express').Router();
 const Node = require('../models/Node');
 const Summary = require('../models/Summary');
 const { generatePathSummary } = require('../utils/ai');
+const { optionalAuth } = require('../middleware/authMiddleware');
+const { limitGeneration } = require('../middleware/rateLimits');
+const { isObjectId, validateFields, ValidationError } = require('../utils/validation');
 
 // POST /api/summary
-router.post('/', async (req, res) => {
-  try {
-    const { nodeIds, userId } = req.body;
-    if (!nodeIds || !Array.isArray(nodeIds) || nodeIds.length === 0) {
-      return res.status(400).json({ error: 'nodeIds array required' });
-    }
-
-    const nodes = await Node.find({ _id: { $in: nodeIds } });
-    // Sort by the order provided
-    const ordered = nodeIds.map((id) => nodes.find((n) => n._id.toString() === id)).filter(Boolean);
-
-    const pathLabel = ordered.map((n) => n.label).join(' → ');
-    const lastNode = ordered[ordered.length - 1];
-
-    // Generate outcomes & advice based on final node category
-    let careerOutcomes, advice, estimatedTimeline;
-    try {
-      const aiSummary = await generatePathSummary(ordered);
-      careerOutcomes = aiSummary.outcomes;
-      advice = aiSummary.advice;
-      estimatedTimeline = aiSummary.estimatedTimeline;
-    } catch (aiErr) {
-      console.warn('AI summary unavailable; using the existing static fallback.');
-      careerOutcomes = generateOutcomes(lastNode);
-      advice = generateAdvice(ordered);
-      estimatedTimeline = generateTimeline(ordered);
-    }
-
-    const summary = await Summary.create({
-      userId: userId || null,
-      nodePath: nodeIds,
-      pathLabel,
-      outcomes: careerOutcomes,
-      advice,
-      estimatedTimeline,
-    });
-
-    res.json({
-      pathLabel,
-      careerOutcomes,
-      advice,
-      estimatedTimeline,
-      summaryId: summary._id,
-    });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+router.post('/', optionalAuth, async (req, res, next) => {
+  validateFields(req.body, ['nodeIds', 'userId']); // Older clients send userId; ignore it.
+  const { nodeIds } = req.body;
+  if (!Array.isArray(nodeIds) || nodeIds.length < 1 || nodeIds.length > 32 || !nodeIds.every(isObjectId)) {
+    throw new ValidationError('Provide 1 to 32 valid node IDs.', 'INVALID_PATH');
   }
+  const ids = nodeIds.map(id => id.toLowerCase());
+  if (new Set(ids).size !== ids.length) throw new ValidationError('Path contains a repeated node.', 'INVALID_PATH');
+  const nodes = await Node.find({ _id: { $in: ids } });
+  if (nodes.length !== ids.length) {
+    return res.status(404).json({ error: 'A path node was not found.', code: 'NODE_NOT_FOUND' });
+  }
+  const byId = new Map(nodes.map(node => [String(node._id), node]));
+  const ordered = ids.map(id => byId.get(id));
+  if (ordered.some((node, i) => i > 0 && !node.parentId?.equals(ordered[i - 1]._id))) {
+    throw new ValidationError('Path nodes must follow parent–child links.', 'INVALID_PATH');
+  }
+  res.locals.path = ordered;
+  next();
+}, limitGeneration, async (req, res) => {
+  const ordered = res.locals.path;
+  const pathLabel = ordered.map(n => n.label).join(' → ');
+  let report;
+  try {
+    report = await generatePathSummary(ordered);
+  } catch {
+    console.warn('AI summary unavailable; using the existing static fallback.');
+    report = { outcomes: generateOutcomes(ordered.at(-1)), advice: generateAdvice(ordered), estimatedTimeline: generateTimeline(ordered) };
+  }
+  const { outcomes, advice, estimatedTimeline } = report;
+  const summary = await Summary.create({
+    userId: req.user?._id ?? null, nodePath: ordered.map(node => node._id),
+    pathLabel, outcomes, advice, estimatedTimeline,
+  });
+  res.json({ pathLabel, careerOutcomes: outcomes, advice, estimatedTimeline, summaryId: summary._id });
 });
 
 function generateOutcomes(node) {

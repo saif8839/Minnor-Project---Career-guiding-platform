@@ -7,7 +7,7 @@ import SummaryTimeline from '../components/SummaryTimeline';
 export default function Summary() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { data, loading } = useSelector((s) => s.summary);
+  const { data, loading, error } = useSelector((s) => s.summary);
 
   const handleReset = () => {
     dispatch(clearSummary());
@@ -40,9 +40,9 @@ export default function Summary() {
         {!data && !loading && (
           <div className="card p-10 text-center border-dashed border-cyan-900/60">
             <div className="text-5xl mb-4 animate-float">📋</div>
-            <h3 className="text-white font-bold text-lg mb-2">No Summary Yet</h3>
+            <h3 className="text-white font-bold text-lg mb-2">{error ? 'Could not generate summary' : 'No Summary Yet'}</h3>
             <p className="text-slate-400 text-sm mb-6">
-              Go back to the Career Tree and select at least 2 nodes, then click "Summarise My Path".
+              {error || 'Go back to the Career Tree and select a path, then click "Summarise My Path".'}
             </p>
             <button onClick={() => navigate('/tree')} className="btn-cyan mx-auto">
               🌳 Go to Career Tree

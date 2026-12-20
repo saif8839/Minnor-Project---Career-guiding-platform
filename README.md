@@ -175,6 +175,50 @@ Approving, rejecting or backfilling those records is an explicit operator action
 using the development tool above and is never performed automatically in
 production.
 
+### API validation and security
+
+- `POST /api/summary` accepts `{ "nodeIds": [...] }`: 1–32 distinct, existing
+  24-hex node IDs in parent-to-child order. Search can start a path at any node.
+  Malformed or disconnected paths return 400; missing nodes return 404. The
+  success response still contains `pathLabel`, `careerOutcomes`, `advice`,
+  `estimatedTimeline` and `summaryId`.
+- A verified bearer token assigns a summary to its account. Omitting
+  `Authorization` creates an anonymous summary; supplying invalid credentials
+  returns 401. Older clients may still send `userId`, but it has no effect.
+- Mentor uploads accept an 11-character YouTube video ID, a `youtu.be` link,
+  or a YouTube watch, shorts or embed URL. The API constructs an HTTPS
+  `www.youtube.com/embed/…` URL and discards other URL parameters. The directory
+  normalizes old links on read. An unsupported link appears as “Video
+  unavailable”; the card remains public and the stored record is unchanged.
+- API writes accept JSON objects up to 16 KiB. Errors include `error` and
+  `code`; parser and internal errors never include raw input or stack traces.
+
+| Per-client quota | Default | Scope |
+| --- | --- | --- |
+| `API_RATE_LIMIT` | 180/minute | All `/api` routes |
+| `AUTH_RATE_LIMIT` | 40/15 minutes | Additional shared quota for `/api/auth` |
+| `AI_RATE_LIMIT` | 10/minute | Additional shared quota for summaries, node expansion, and search when fewer than three stored matches are found |
+
+Override a quota with a positive integer in the server environment. Clients
+receive HTTP 429 with `Retry-After` and JSON `retryAfter` in seconds. Reading
+stored children or searching with sufficient stored results uses only the API
+quota. Limits are per IP (IPv6 subnet for IPv6 clients), per server process;
+counters reset on restart and are not shared between replicas.
+
+Express uses the socket peer by default. Behind a reverse proxy, clients may
+share that proxy's quota. Set `TRUSTED_PROXY_IPS` only to a comma-separated
+list of verified proxy IP addresses. Ensure only the intended ingress can reach
+the backend, and the edge overwrites incoming forwarded headers. Do not enable
+blanket proxy trust or assume a hop count. If the host cannot provide stable
+proxy addresses, leave this unset and configure per-client limits at the edge.
+
+Set `CLIENT_URL` to the exact browser origin (scheme, host, and port) for the
+deployed frontend. Local development also permits `http://localhost:5173`.
+Requests without an `Origin` header are supported. Helmet headers apply to
+Express responses; if a separate static host sets a CSP on the **frontend
+document**, its `frame-src` must allow `https://www.youtube.com` and its
+`connect-src` must allow the API origin.
+
 ### Checks
 
 ```sh

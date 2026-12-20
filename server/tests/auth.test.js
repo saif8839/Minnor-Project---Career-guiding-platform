@@ -4,7 +4,6 @@ const { once } = require('node:events');
 const { execFile } = require('node:child_process');
 const path = require('node:path');
 const mongoose = require('mongoose');
-const express = require('express');
 const jwt = require('jsonwebtoken');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const User = require('../models/User');
@@ -23,10 +22,7 @@ before(async () => {
   testUri = mongo.getUri('pathfinder_auth_test');
   await mongoose.connect(testUri);
   await User.init();
-  const app = express();
-  app.use(express.json());
-  app.use('/api/auth', require('../routes/auth'));
-  app.use('/api/experts', require('../routes/experts'));
+  const app = require('../app').createApp({ NODE_ENV: 'test', AUTH_RATE_LIMIT: 100 });
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}/api`;
@@ -189,7 +185,7 @@ test('mentor requests are pending until explicitly approved', async () => {
   assert.equal(registered.body.user.expertStatus, 'pending');
   const token = registered.body.token;
 
-  const upload = { name: 'Mentor Video', field: 'Testing', videoUrl: 'https://example.com/video' };
+  const upload = { name: 'Mentor Video', field: 'Testing', videoUrl: 'https://youtu.be/ua-CiDNNj30' };
   const blocked = await call('POST', '/experts/upload', { body: upload, token });
   assert.equal(blocked.status, 403);
   assert.equal(blocked.body.code, 'EXPERT_APPROVAL_REQUIRED');
@@ -261,7 +257,7 @@ test('legacy expert accounts are not implicitly approved and can request verific
   assert.equal((await User.collection.findOne({ _id: legacy._id })).expertStatus, undefined);
 
   // Uploads require explicit approval.
-  const upload = { name: 'Legacy New Video', field: 'Testing', videoUrl: 'https://example.com/new' };
+  const upload = { name: 'Legacy New Video', field: 'Testing', videoUrl: 'https://youtu.be/8hly31xKli0' };
   const blocked = await call('POST', '/experts/upload', { body: upload, token });
   assert.equal(blocked.status, 403);
   assert.equal(blocked.body.code, 'EXPERT_APPROVAL_REQUIRED');
@@ -290,7 +286,7 @@ test('development approval tool refuses to run in production', async () => {
     execFile(
       process.execPath,
       [path.join(__dirname, '..', 'scripts', 'approve-expert.js'), '--audit'],
-      { cwd: path.join(__dirname, '..'), env: { ...process.env, NODE_ENV: 'production' }, timeout: 20000 },
+      { cwd: __dirname, env: { ...process.env, NODE_ENV: 'production' }, timeout: 20000 },
       (error, stdout, stderr) => resolve({ error, stdout, stderr })
     );
   });

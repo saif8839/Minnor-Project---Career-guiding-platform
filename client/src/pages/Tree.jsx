@@ -11,7 +11,6 @@ export default function Tree() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { rootNode, selectedPath, currentChildren, loading, error } = useSelector((s) => s.tree);
-  const { user } = useSelector((s) => s.auth);
 
   // On mount: if rootNode exists load its children, else load root-level nodes
   useEffect(() => {
@@ -28,7 +27,7 @@ export default function Tree() {
   const handleSummarise = () => {
     const nodeIds = selectedPath.map((n) => n._id);
     if (nodeIds.length === 0) return;
-    dispatch(fetchSummary({ nodeIds, userId: user?.id || null }));
+    dispatch(fetchSummary({ nodeIds }));
     navigate('/summary');
   };
 

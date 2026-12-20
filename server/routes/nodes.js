@@ -2,62 +2,36 @@ const router = require('express').Router();
 const Node = require('../models/Node');
 const { generateChildNodes } = require('../utils/ai');
 const { AIRequestError } = require('../utils/aiRequest');
+const { isObjectId, ValidationError } = require('../utils/validation');
+const { insertGeneratedNodes } = require('../utils/generatedNodes');
+const { limitGeneration } = require('../middleware/rateLimits');
 
-// GET /api/nodes - get all root nodes (parentId = null)
+router.param('id', async (req, res, next, id) => {
+  if (!isObjectId(id)) throw new ValidationError('Invalid node ID.', 'INVALID_OBJECT_ID');
+  res.locals.node = await Node.findById(id);
+  if (!res.locals.node) return res.status(404).json({ error: 'Node not found.', code: 'NODE_NOT_FOUND' });
+  next();
+});
+
 router.get('/', async (req, res) => {
-  try {
-    const roots = await Node.find({ parentId: null }).sort({ label: 1 });
-    res.json(roots);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.json(await Node.find({ parentId: null }).sort({ label: 1 }));
 });
 
-// GET /api/nodes/:parentId - get children of a node
-router.get('/:parentId', async (req, res) => {
+router.get('/single/:id', (req, res) => res.json(res.locals.node));
+
+router.get('/:id', async (req, res, next) => {
+  const children = await Node.find({ parentId: res.locals.node._id }).sort({ label: 1 });
+  if (children.length) return res.json(children);
+  next();
+}, limitGeneration, async (req, res) => {
   try {
-    const { parentId } = req.params;
-    let children = await Node.find({ parentId }).sort({ label: 1 });
-
-    if (children.length === 0) {
-      try {
-        const parentNode = await Node.findById(parentId);
-        if (parentNode) {
-          const aiChildren = await generateChildNodes(parentNode);
-          if (aiChildren && aiChildren.length > 0) {
-            const validCategories = ['class', 'stream', 'subject', 'branch', 'job', 'skill'];
-            const cleanedChildren = aiChildren.map(c => {
-              let cat = c.category?.toLowerCase() || 'skill';
-              if (!validCategories.includes(cat)) cat = 'skill';
-              return { ...c, category: cat, parentId: parentNode._id };
-            });
-            const insertedChildren = await Node.insertMany(cleanedChildren);
-            children = insertedChildren;
-          } else {
-            throw new Error('AI generated no nodes');
-          }
-        }
-      } catch (aiErr) {
-        const error = aiErr instanceof AIRequestError ? aiErr : new AIRequestError();
-        console.warn(`AI child generation unavailable (${error.code}).`);
-        return res.status(error.status).json({ error: error.message, code: error.code });
-      }
-    }
-
-    res.json(children);
+    const parent = res.locals.node;
+    const children = await generateChildNodes(parent);
+    if (!children?.length) throw new AIRequestError();
+    res.json(await insertGeneratedNodes(children, parent._id));
   } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// GET /api/nodes/single/:id - get a single node by id
-router.get('/single/:id', async (req, res) => {
-  try {
-    const node = await Node.findById(req.params.id);
-    if (!node) return res.status(404).json({ error: 'Node not found' });
-    res.json(node);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+    const safe = err instanceof AIRequestError ? err : new AIRequestError();
+    res.status(safe.status).json({ error: safe.message, code: safe.code });
   }
 });
 

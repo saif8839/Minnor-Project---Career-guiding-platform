@@ -1,14 +1,10 @@
 import { useState } from 'react';
+import { mentorEmbedUrl } from '../utils/mentorVideo';
 
 export default function ExpertCard({ expert }) {
   const [showVideo, setShowVideo] = useState(false);
 
-  const getEmbedUrl = (url) => {
-    if (!url) return '';
-    if (url.includes('embed')) return url;
-    const match = url.match(/(?:v=|youtu\.be\/)([^&\s]+)/);
-    return match ? `https://www.youtube.com/embed/${match[1]}` : url;
-  };
+  const embedUrl = mentorEmbedUrl(expert.videoUrl);
 
   const initials = expert.avatar?.length <= 3
     ? expert.avatar
@@ -33,13 +29,14 @@ export default function ExpertCard({ expert }) {
       )}
 
       {/* Video embed */}
-      {showVideo && expert.videoUrl && (
+      {showVideo && embedUrl && (
         <div className="rounded-xl overflow-hidden border border-cyan-900/40 aspect-video animate-fade-in-up">
           <iframe
-            src={getEmbedUrl(expert.videoUrl)}
+            src={embedUrl}
             title={`${expert.name} mentor video`}
             className="w-full h-full"
             allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           />
         </div>
@@ -47,6 +44,7 @@ export default function ExpertCard({ expert }) {
 
       {/* Action */}
       <button
+        disabled={!embedUrl}
         onClick={() => setShowVideo(!showVideo)}
         className={`w-full py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
           showVideo
@@ -55,7 +53,7 @@ export default function ExpertCard({ expert }) {
         }`}
         id={`watch-video-btn-${expert._id}`}
       >
-        {showVideo ? (
+        {!embedUrl ? 'Video unavailable' : showVideo ? (
           <><span>✕</span> Close Video</>
         ) : (
           <><span>▶</span> Watch Video</>

@@ -5,7 +5,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const mongoose = require('mongoose');
-const express = require('express');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const { getDatabaseUri } = require('../config/database');
 const { requestAI, AIRequestError } = require('../utils/aiRequest');
@@ -32,14 +31,10 @@ before(async () => {
   testUri = getDatabaseUri({ NODE_ENV: 'test' }, { testUri: mongo.getUri('pathfinder_test') });
   await mongoose.connect(testUri);
   await Node.init();
-  const app = express();
-  app.use(express.json());
-  app.use('/search', require('../routes/search'));
-  app.use('/nodes', require('../routes/nodes'));
-  app.use('/summary', require('../routes/summary'));
+  const app = require('../app').createApp({ NODE_ENV: 'test' });
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${server.address().port}/api`;
 });
 after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
@@ -76,12 +71,9 @@ test('development entry forces development and startup never seeds or connects w
     let connections = 0;
     let listens = 0;
     const fakeProcess = { env: configured ? { DEV_MONGO_URI: testUri } : {} };
-    const app = { use() {}, get() {}, listen() { listens++; } };
-    const expressStub = Object.assign(() => app, { json: () => () => {} });
     const dependencies = {
-      express: expressStub,
+      './app': { createApp: () => ({ listen() { listens++; } }) },
       mongoose: { connect: async uri => { assert.equal(uri, testUri); connections++; } },
-      cors: () => () => {},
       dotenv: { config() {} },
       './config/database': { getDatabaseUri: () => getDatabaseUri(fakeProcess.env) },
     };
@@ -89,7 +81,6 @@ test('development entry forces development and startup never seeds or connects w
       process: fakeProcess,
       console: { log() {}, error() {} },
       require: name => {
-        if (name.startsWith('./routes/')) return () => {};
         assert.ok(Object.hasOwn(dependencies, name), `Unexpected startup dependency: ${name}`);
         return dependencies[name];
       },

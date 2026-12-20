@@ -2,74 +2,40 @@ const router = require('express').Router();
 const Node = require('../models/Node');
 const { generateSearchNodes } = require('../utils/ai');
 const { parseSearchQuery, escapeRegex } = require('../utils/searchQuery');
+const { insertGeneratedNodes } = require('../utils/generatedNodes');
+const { limitGeneration } = require('../middleware/rateLimits');
 
-// GET /api/search?q=query
-router.get('/', async (req, res) => {
+router.get('/', async (req, res, next) => {
+  const query = parseSearchQuery(req.query.q);
+  if (!query) return res.json([]);
+  let results = [];
   try {
-    const query = parseSearchQuery(req.query.q);
-    if (!query) return res.json([]);
-    let results = [];
-
-    // Try text search first
-    try {
-      results = await Node.find(
-        { $text: { $search: query } },
-        { score: { $meta: 'textScore' } }
-      )
-        .sort({ score: { $meta: 'textScore' } })
-        .limit(10);
-    } catch (_) {
-      // fallback to regex if text index not ready
-    }
-
-    // Regex fallback / supplement
-    if (results.length < 5) {
-      const regex = new RegExp(escapeRegex(query), 'i');
-      const regexResults = await Node.find({
-        $or: [{ label: regex }, { tags: regex }, { category: regex }, { description: regex }],
-      }).limit(10);
-
-      // Merge without duplicates
-      const ids = new Set(results.map((r) => r._id.toString()));
-      for (const r of regexResults) {
-        if (!ids.has(r._id.toString())) {
-          results.push(r);
-          ids.add(r._id.toString());
-        }
-      }
-    }
-
-    // AI Fallback / Supplement
-    if (results.length < 3) {
-      try {
-        const aiNodes = await generateSearchNodes(query);
-        if (aiNodes && aiNodes.length > 0) {
-          const validCategories = ['class', 'stream', 'subject', 'branch', 'job', 'skill'];
-          const cleanedNodes = aiNodes.map(n => {
-            let cat = n.category?.toLowerCase() || 'skill';
-            if (!validCategories.includes(cat)) cat = 'skill';
-            return { ...n, category: cat, parentId: null };
-          });
-          const insertedNodes = await Node.insertMany(cleanedNodes);
-          const ids = new Set(results.map((r) => r._id.toString()));
-          for (const n of insertedNodes) {
-             if (!ids.has(n._id.toString())) {
-               results.push(n);
-               ids.add(n._id.toString());
-             }
-          }
-        }
-      } catch (aiErr) {
-        console.warn('AI search unavailable; returning existing matches.');
-      }
-    }
-
-    res.json(results.slice(0, 10));
-  } catch (err) {
-    res.status(err.status === 400 ? 400 : 500).json({
-      error: err.status === 400 ? err.message : 'Search failed. Please try again.',
-    });
+    results = await Node.find({ $text: { $search: query } }, { score: { $meta: 'textScore' } })
+      .sort({ score: { $meta: 'textScore' } }).limit(10);
+  } catch {
+    // Regex search also works before the text index is ready.
   }
+  if (results.length < 5) {
+    const regex = new RegExp(escapeRegex(query), 'i');
+    const matches = await Node.find({
+      $or: [{ label: regex }, { tags: regex }, { category: regex }, { description: regex }],
+    }).limit(10);
+    const ids = new Set(results.map(n => String(n._id)));
+    results.push(...matches.filter(n => !ids.has(String(n._id))));
+  }
+  if (results.length >= 3) return res.json(results.slice(0, 10));
+  res.locals.results = results;
+  res.locals.query = query;
+  next();
+}, limitGeneration, async (req, res) => {
+  const { results, query } = res.locals;
+  try {
+    const suggestions = await generateSearchNodes(query);
+    if (suggestions?.length) results.push(...await insertGeneratedNodes(suggestions, null));
+  } catch {
+    console.warn('AI search unavailable; returning existing matches.');
+  }
+  res.json(results.slice(0, 10));
 });
 
 module.exports = router;

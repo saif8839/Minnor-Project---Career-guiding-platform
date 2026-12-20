@@ -8,6 +8,27 @@ class ValidationError extends Error {
   }
 }
 
+function isObjectId(value) {
+  return typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
+}
+
+function validateFields(body, allowed) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new ValidationError('Expected a JSON object.');
+  }
+  if (Object.keys(body).some(key => !allowed.includes(key))) {
+    throw new ValidationError('Unexpected request field.');
+  }
+}
+
+function textField(value, name, max, optional = false) {
+  if (optional && value === undefined) return '';
+  if (typeof value !== 'string' || value.length > max || (!optional && !value.trim())) {
+    throw new ValidationError(`${name} must be text of at most ${max} characters${optional ? '' : ' and cannot be blank'}.`);
+  }
+  return value.trim();
+}
+
 function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
@@ -62,6 +83,9 @@ function validateNewPassword(value) {
 
 module.exports = {
   ValidationError,
+  isObjectId,
+  validateFields,
+  textField,
   normalizeEmail,
   validateEmail,
   validateName,

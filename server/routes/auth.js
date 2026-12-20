@@ -6,7 +6,7 @@ const { authMiddleware } = require('../middleware/authMiddleware');
 const { publicUser, isApprovedExpert } = require('../services/expertAccess');
 const {
   ValidationError,
-  normalizeEmail,
+  validateFields,
   validateEmail,
   validateName,
   validateLoginPassword,
@@ -29,6 +29,10 @@ function sendValidationError(res, err) {
 router.post('/register', async (req, res) => {
   const body = req.body || {};
   try {
+    validateFields(body, ['name', 'email', 'password', 'requestExpert', 'role', 'expertStatus']);
+    if (body.requestExpert !== undefined && typeof body.requestExpert !== 'boolean') {
+      throw new ValidationError('requestExpert must be a boolean.');
+    }
     const name = validateName(body.name);
     const email = validateEmail(body.email);
     const password = validateNewPassword(body.password);
@@ -61,6 +65,7 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const body = req.body || {};
   try {
+    validateFields(body, ['email', 'password']);
     const email = validateEmail(body.email);
     const password = validateLoginPassword(body.password);
 
@@ -87,6 +92,7 @@ router.get('/me', authMiddleware, (req, res) => {
 
 // POST /api/auth/request-expert
 router.post('/request-expert', authMiddleware, async (req, res) => {
+  validateFields(req.body ?? {}, []);
   try {
     if (isApprovedExpert(req.user)) {
       return res.status(409).json({ error: 'This account is already an approved mentor.', code: 'EXPERT_ALREADY_APPROVED' });
