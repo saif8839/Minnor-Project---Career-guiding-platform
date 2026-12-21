@@ -1,167 +1,106 @@
-import { useSelector, useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft,
-  ClipboardList,
-  GraduationCap,
-  Network,
-  RotateCcw,
-} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { ArrowLeft, ArrowRight, BookOpen, Clock3, FileText, Flag, GraduationCap, Route, RotateCcw, Sparkles } from 'lucide-react';
 import { clearSummary, fetchSummary } from '../store/slices/summarySlice';
 import { resetTree } from '../store/slices/treeSlice';
-import SummaryTimeline from '../components/SummaryTimeline';
+import PathSteps from '../components/PathSteps';
 import Alert from '../components/ui/Alert';
-import AmbientGradient from '../components/ui/AmbientGradient';
+import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import { Skeleton, SkeletonText } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
+import { buttonClasses } from '../utils/buttonClasses';
+import './workspace.css';
 
 export default function Summary() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { data, loading, error, requestedNodeIds } = useSelector((s) => s.summary);
+  const { data, loading, error, requestedNodeIds, reportPath } = useSelector(s => s.summary);
+  const retry = () => dispatch(fetchSummary({ nodeIds: requestedNodeIds }));
 
-  const handleReset = () => {
+  function startOver() {
     dispatch(clearSummary());
     dispatch(resetTree());
     navigate('/');
-  };
+  }
 
   return (
-    <div className="grid-bg min-h-screen px-4 pb-16 pt-24 sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        {/* Header */}
-        <div className="relative mb-10">
-          <AmbientGradient
-            variant="burgundy"
-            className="-left-24 -top-28 h-64 w-64 opacity-70"
-          />
-          <div className="relative">
-            <div className="mb-2 flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate('/tree')}
-                className="-ml-3"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to Tree
-              </Button>
-            </div>
-            <h1 className="mb-2 font-display text-h1 font-bold text-text-primary">
-              Your Career <span className="text-gradient-crimson">Path Summary</span>
-            </h1>
-            <p className="text-body-sm text-text-secondary">
-              Based on your selections, here is your personalised career roadmap.
-            </p>
-          </div>
-        </div>
+    <div className="career-workspace">
+      <div className="workspace-shell">
+        <Link className="workspace-back" to="/tree"><ArrowLeft size={15} /> Career explorer</Link>
+        <header className="workspace-header">
+          <p className="workspace-kicker"><FileText size={16} /> Path report</p>
+          <h1>Your career roadmap</h1>
+          <p>A closer look at your selected pathway, its timeline and where it could lead.</p>
+        </header>
 
-        {/* No data yet */}
-        {!data && !loading && (
-          error ? (
-            <ErrorState
-              title="Could not generate summary"
-              description={error}
-              action={
-                <>
-                  {requestedNodeIds?.length > 0 && (
-                    <Button
-                      type="button"
-                      onClick={() => dispatch(fetchSummary({ nodeIds: requestedNodeIds }))}
-                    >
-                      Try Again
-                    </Button>
-                  )}
-                  <Button variant="secondary" onClick={() => navigate('/tree')}>
-                    <Network className="h-4 w-4" aria-hidden="true" />
-                    Go to Career Tree
-                  </Button>
-                </>
-              }
-            />
-          ) : (
-            <EmptyState
-              icon={ClipboardList}
-              title="No Summary Yet"
-              description='Go back to the Career Tree and select a path, then click "Summarise My Path".'
-              action={
-                <Button variant="secondary" onClick={() => navigate('/tree')}>
-                  <Network className="h-4 w-4" aria-hidden="true" />
-                  Go to Career Tree
-                </Button>
-              }
-            />
-          )
-        )}
+        {!loading && !data && (error ? (
+          <ErrorState title="Your report couldn’t be generated" description={error}
+            action={requestedNodeIds?.length > 0 && <Button onClick={retry}>Retry summary</Button>} />
+        ) : (
+          <EmptyState icon={Route} title="Your roadmap starts in the explorer"
+            description="Choose a pathway, then select Generate summary to see your report here."
+            action={<Link className={buttonClasses()} to="/tree">Explore career options <ArrowRight size={16} /></Link>} />
+        ))}
 
-        {/* Summary content */}
-        {(data || loading) && (
-          <>
-            {data?.fallback && (
-              <Alert
-                variant="warning"
-                title="AI guidance is temporarily unavailable."
-                className="mb-6"
-                actions={
-                  requestedNodeIds?.length > 0 && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => dispatch(fetchSummary({ nodeIds: requestedNodeIds }))}
-                      disabled={loading}
-                      id="retry-summary-btn"
-                    >
-                      Retry AI Summary
-                    </Button>
-                  )
-                }
-              >
-                Showing a standard career summary for your selected path instead.
-              </Alert>
-            )}
-
-            {/* Path label banner */}
-            {data?.pathLabel && (
-              <Card variant="glass" className="mb-8 p-5">
-                <p className="mb-1 text-eyebrow font-semibold uppercase text-coral">
-                  Chosen Path
-                </p>
-                <h2 className="font-display text-h4 font-bold leading-relaxed text-text-primary">
-                  {data.pathLabel}
-                </h2>
-              </Card>
-            )}
-
-            <SummaryTimeline />
-
-            {/* Actions */}
-            {data && (
-              <div className="mt-10 flex flex-col gap-4 border-t border-border pt-8 sm:flex-row">
-                <Button
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => navigate('/tree')}
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  Explore More Paths
-                </Button>
-                <Button
-                  variant="primary"
-                  className="flex-1"
-                  onClick={() => navigate('/experts')}
-                >
-                  <GraduationCap className="h-4 w-4" aria-hidden="true" />
-                  Meet Mentor Experts
-                </Button>
-                <Button variant="ghost" className="flex-1" onClick={handleReset}>
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  Start Over
-                </Button>
+        {(loading || data) && (
+          <div className="report-layout">
+            <Card as="aside" className="path-panel" aria-labelledby="report-path">
+              <div className="panel-heading"><Route size={19} /><h2 id="report-path">Pathway overview</h2></div>
+              {reportPath?.length ? <PathSteps nodes={reportPath} /> : <p className="path-placeholder">{data?.pathLabel}</p>}
+              <div className="report-estimate">
+                <p className="workspace-label"><Clock3 size={15} /> Estimated timeline</p>
+                {data ? <p>{data.estimatedTimeline}</p> : <Skeleton className="mt-3 h-5 w-2/3" />}
               </div>
-            )}
-          </>
+            </Card>
+
+            <section className="report-content" aria-label="Roadmap guidance">
+              {data ? (
+                <>
+                  <div className="report-source">
+                    <Badge size="md" variant={data.fallback ? 'warning' : 'accent'} icon={data.fallback ? BookOpen : Sparkles}>
+                      {data.fallback ? 'Standard guidance' : 'AI-generated guidance'}
+                    </Badge>
+                  </div>
+                  {data.fallback && (
+                    <Alert variant="warning" title="AI guidance is unavailable" className="mb-5"
+                      actions={<Button id="retry-summary-btn" variant="secondary" size="sm" loading={loading} onClick={retry}>
+                        {loading ? 'Retrying…' : 'Retry AI summary'}
+                      </Button>}>
+                      {error || 'This report uses standard guidance for the steps you selected.'}
+                    </Alert>
+                  )}
+                  <article className="report-guidance">
+                    <h2>Guidance for your path</h2>
+                    <p>{data.advice}</p>
+                  </article>
+                  {data.careerOutcomes?.length > 0 && (
+                    <section className="report-outcomes">
+                      <h2>Potential outcomes</h2>
+                      <ul>
+                        {data.careerOutcomes.map((outcome, i) => (
+                          <li key={i}><Flag size={16} aria-hidden="true" />{outcome}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                  <div className="report-actions">
+                    <Link className={buttonClasses()} to="/experts"><GraduationCap size={16} /> Meet the mentors</Link>
+                    <Link className={buttonClasses({ variant: 'secondary' })} to="/tree">Continue exploring <ArrowRight size={16} /></Link>
+                    <Button variant="ghost" onClick={startOver}><RotateCcw size={15} /> Start over</Button>
+                  </div>
+                </>
+              ) : (
+                <div className="report-loading" role="status">
+                  <p className="workspace-kicker"><FileText size={16} /> Preparing your report</p>
+                  <h2>Building your roadmap…</h2>
+                  <SkeletonText lines={3} />
+                  <Skeleton className="mt-8 h-16" />
+                </div>
+              )}
+            </section>
+          </div>
         )}
       </div>
     </div>

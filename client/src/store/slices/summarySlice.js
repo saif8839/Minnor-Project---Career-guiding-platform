@@ -22,6 +22,7 @@ const summarySlice = createSlice({
     error: null,
     errorCode: null,
     requestedNodeIds: null,
+    reportPath: [],
     requestId: null,
   },
   reducers: {
@@ -30,6 +31,7 @@ const summarySlice = createSlice({
       state.error = null;
       state.errorCode = null;
       state.requestedNodeIds = null;
+      state.reportPath = [];
       state.requestId = null;
       state.loading = false;
     },
@@ -37,11 +39,18 @@ const summarySlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchSummary.pending, (state, action) => {
+        const { nodeIds, path = [] } = action.meta.arg;
+        const samePath = state.requestedNodeIds?.length === nodeIds.length &&
+          nodeIds.every((id, i) => id === state.requestedNodeIds[i]);
         state.loading = true;
-        state.data = null;
+        // A retry must not take a usable fallback report away from the reader.
+        if (!samePath || !state.data?.fallback) state.data = null;
         state.error = null;
         state.errorCode = null;
-        state.requestedNodeIds = action.meta.arg.nodeIds;
+        state.requestedNodeIds = nodeIds;
+        if (!samePath || path.length) {
+          state.reportPath = path.map(({ _id, label, category }) => ({ _id, label, category }));
+        }
         state.requestId = action.meta.requestId;
       })
       .addCase(fetchSummary.fulfilled, (state, action) => {

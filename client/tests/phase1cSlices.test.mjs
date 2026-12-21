@@ -283,3 +283,27 @@ test('summary slice keeps fallback data, retry node ids and maps errors safely',
   assert.equal(summary.error, null);
   assert.equal(summary.requestedNodeIds, null);
 });
+
+test('a roadmap keeps its submitted steps and readable fallback when a retry fails', async () => {
+  const store = makeStore();
+  const path = [{ _id: 'physics', label: 'Physics', category: 'subject' }];
+  const nodeIds = ['physics'];
+  const fallback = { pathLabel: 'Physics', fallback: 'AI_UNAVAILABLE' };
+  axiosInstance.defaults.adapter = async config => respond(config, fallback);
+  await store.dispatch(fetchSummary({ nodeIds, path }));
+
+  store.dispatch(setRootNode({ _id: 'other', label: 'Another branch' }));
+  axiosInstance.defaults.adapter = async config => {
+    throw httpError(config, 429, { error: 'Try again later.' });
+  };
+  const retry = store.dispatch(fetchSummary({ nodeIds }));
+  assert.deepEqual(store.getState().summary.data, fallback);
+  await retry;
+  assert.deepEqual(store.getState().summary.reportPath, path);
+  assert.deepEqual(store.getState().summary.data, fallback);
+  assert.equal(store.getState().summary.error, 'Try again later.');
+
+  await store.dispatch(fetchSummary({ nodeIds: ['other'] }));
+  assert.equal(store.getState().summary.data, null);
+  assert.deepEqual(store.getState().summary.reportPath, []);
+});
