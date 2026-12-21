@@ -48,6 +48,7 @@ test('database configuration fails closed and preserves explicit production conf
   assert.throws(() => getDatabaseUri({ NODE_ENV: 'staging' }), /NODE_ENV/);
   assert.equal(getDatabaseUri({ NODE_ENV: 'production', MONGO_URI: production }), production);
   assert.throws(() => getDatabaseUri({ NODE_ENV: 'production' }), /MONGO_URI/);
+  assert.throws(() => getDatabaseUri({ NODE_ENV: 'production', MONGO_URI: 'mongodb+srv://host/?retryWrites=true' }), /database name/);
   assert.throws(() => getDatabaseUri({
     MONGO_URI: production,
     DEV_MONGO_URI: 'mongodb+srv://other:credentials@production.invalid/live?retryWrites=true',
@@ -70,12 +71,15 @@ test('development entry forces development and startup never seeds or connects w
   for (const configured of [false, true]) {
     let connections = 0;
     let listens = 0;
-    const fakeProcess = { env: configured ? { DEV_MONGO_URI: testUri } : {} };
+    const fakeProcess = { env: configured
+      ? { DEV_MONGO_URI: testUri, JWT_SECRET: 'a-strong-development-secret-1234567890' }
+      : {} };
     const dependencies = {
       './app': { createApp: () => ({ locals: {}, listen() { listens++; } }) },
       mongoose: { connect: async uri => { assert.equal(uri, testUri); connections++; } },
       dotenv: { config() {} },
       './config/database': { getDatabaseUri: () => getDatabaseUri(fakeProcess.env) },
+      './config/runtime': require('../config/runtime'),
       './utils/generatedNodes': { generationIndexReady: async () => true },
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), {
@@ -96,12 +100,18 @@ test('development entry forces development and startup never seeds or connects w
 test('production startup disables index auto-creation and warns when node generation is unavailable', async () => {
   let connectOptions;
   let producesWarning = false;
-  const fakeProcess = { env: { NODE_ENV: 'production', MONGO_URI: 'mongodb://db.example.test/prod' } };
+  const fakeProcess = { env: {
+    NODE_ENV: 'production',
+    MONGO_URI: 'mongodb://db.example.test/prod',
+    JWT_SECRET: 'a-strong-production-secret-1234567890',
+    CLIENT_URL: 'https://app.example.test',
+  } };
   const dependencies = {
     './app': { createApp: () => ({ locals: {}, listen() {} }) },
     mongoose: { connect: async (uri, options) => { connectOptions = options; } },
     dotenv: { config() {} },
     './config/database': { getDatabaseUri: () => fakeProcess.env.MONGO_URI },
+    './config/runtime': require('../config/runtime'),
     './utils/generatedNodes': { generationIndexReady: async production => { assert.equal(production, true); return false; } },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), {

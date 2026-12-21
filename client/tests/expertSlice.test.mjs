@@ -33,7 +33,7 @@ test('directory loading and upload status are tracked separately', async () => {
     if (config.url === '/experts') return respond(config, [existing]);
     if (config.url === '/experts/upload') {
       if (mode === 'fail') throw httpError(config, 422, { error: 'Enter a supported YouTube link or video ID.' });
-      return respond(config, { _id: 'new-1', ...JSON.parse(config.data), userId: 'u1' }, 201);
+      return respond(config, { _id: 'new-1', ...JSON.parse(config.data), isMentorUpload: true }, 201);
     }
     throw new Error(`Unexpected request: ${config.url}`);
   };

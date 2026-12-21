@@ -4,9 +4,27 @@ const { authMiddleware, expertOnly } = require('../middleware/authMiddleware');
 const { validateFields, textField, ValidationError } = require('../utils/validation');
 const { youtubeEmbedUrl } = require('../utils/youtube');
 
+// Never expose the mentor account identifier; the boolean preserves the public label.
+function publicExpert(expert) {
+  const value = typeof expert.toObject === 'function' ? expert.toObject() : expert;
+  return {
+    _id: value._id,
+    name: value.name,
+    field: value.field,
+    bio: value.bio,
+    avatar: value.avatar,
+    videoUrl: youtubeEmbedUrl(value.videoUrl) || '',
+    createdAt: value.createdAt,
+    isMentorUpload: Boolean(value.userId),
+  };
+}
+
 router.get('/', async (req, res) => {
-  const experts = await Expert.find().sort({ createdAt: -1 }).lean();
-  res.json(experts.map(expert => ({ ...expert, videoUrl: youtubeEmbedUrl(expert.videoUrl) || '' })));
+  const experts = await Expert.find()
+    .select('name field bio avatar videoUrl userId createdAt')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json(experts.map(publicExpert));
 });
 
 router.post('/upload', authMiddleware, expertOnly, async (req, res) => {
@@ -21,7 +39,7 @@ router.post('/upload', authMiddleware, expertOnly, async (req, res) => {
     videoUrl,
     userId: req.user._id,
   });
-  res.status(201).json(expert);
+  res.status(201).json(publicExpert(expert));
 });
 
 module.exports = router;

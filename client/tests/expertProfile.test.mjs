@@ -20,11 +20,11 @@ test('mentor initials use stored short avatars, then fall back to name initials'
 
 test('profiles are labelled from reliable server-provided origin data only', () => {
   const demo = { name: 'Dr. Priya Sharma', field: 'Data Science & AI' };
-  const uploaded = { name: 'New Mentor', userId: '665f1c2b3a4d5e6f708192a3' };
+  const uploaded = { name: 'New Mentor', isMentorUpload: true };
 
   assert.equal(expertProfileSource(demo), 'demo');
   assert.equal(expertProfileLabel(demo), 'Demonstration profile');
-  assert.equal(expertProfileSource({ ...demo, userId: null }), 'demo');
+  assert.equal(expertProfileSource({ ...demo, userId: 'internal-account-id' }), 'demo');
   assert.equal(expertProfileSource(uploaded), 'mentor');
   assert.equal(expertProfileLabel(uploaded), 'Approved mentor upload');
 });

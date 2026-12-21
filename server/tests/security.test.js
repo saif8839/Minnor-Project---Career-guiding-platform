@@ -79,6 +79,8 @@ test('malformed IDs and signed claims are rejected before querying MongoDB', asy
   assert.equal((await call('/summary', { body: { nodeIds: [123] } })).status, 400);
   const badClaim = jwt.sign({ id: 'not-an-id' }, process.env.JWT_SECRET);
   assert.equal((await call('/auth/me', { headers: { Authorization: `Bearer ${badClaim}` } })).status, 401);
+  const wrongAlgorithm = jwt.sign({ id: mentor.id }, process.env.JWT_SECRET, { algorithm: 'HS384' });
+  assert.equal((await call('/auth/me', { headers: { Authorization: `Bearer ${wrongAlgorithm}` } })).status, 401);
   for (const spy of [lookup, users, paths]) assert.equal(spy.mock.callCount(), 0);
   for (const route of [`/nodes/${id()}`, `/nodes/single/${id()}`]) assert.equal((await call(route)).status, 404);
 });
@@ -213,6 +215,8 @@ test('mentor uploads normalize supported videos, reject invalid fields and leave
     const response = await call('/experts/upload', { headers, body: { ...upload, videoUrl } });
     assert.equal(response.status, 201);
     assert.equal(response.body.videoUrl, canonical);
+    assert.equal(response.body.isMentorUpload, true);
+    assert.equal(response.body.userId, undefined);
     assert.equal((await Expert.findById(response.body._id)).videoUrl, canonical);
   }
   const count = await Expert.countDocuments();
@@ -225,6 +229,8 @@ test('mentor uploads normalize supported videos, reject invalid fields and leave
   const old = await Expert.create({ ...upload, videoUrl: 'https://example.test/legacy' });
   const listing = await call('/experts');
   assert.equal(listing.body.find(entry => entry._id === old.id).videoUrl, '');
+  assert.equal(listing.body.find(entry => entry._id === old.id).isMentorUpload, false);
+  assert.ok(listing.body.every(entry => entry.userId === undefined));
   assert.equal((await Expert.findById(old.id)).videoUrl, old.videoUrl);
 });
 
@@ -245,5 +251,8 @@ test('approval HTTP smoke: request review, approve via CLI, upload and read the 
   const upload = await call('/experts/upload', { headers, body });
   assert.equal(upload.status, 201);
   const list = await call('/experts');
-  assert.equal(list.body.find(entry => entry._id === upload.body._id).videoUrl, 'https://www.youtube.com/embed/ua-CiDNNj30');
+  const listed = list.body.find(entry => entry._id === upload.body._id);
+  assert.equal(listed.videoUrl, 'https://www.youtube.com/embed/ua-CiDNNj30');
+  assert.equal(listed.isMentorUpload, true);
+  assert.equal(listed.userId, undefined);
 });

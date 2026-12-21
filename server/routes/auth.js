@@ -15,6 +15,7 @@ const {
 
 const signToken = (user) =>
   jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: '7d',
     // Distinct login tokens let clients ignore stale responses from older sessions.
     jwtid: crypto.randomUUID(),

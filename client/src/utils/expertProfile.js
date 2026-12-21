@@ -14,9 +14,9 @@ export function expertInitials(expert) {
   return initials || 'M';
 }
 
-// Uploads store the approving mentor's account id. Seeded/demonstration profiles have none.
+// The API marks mentor uploads without exposing the mentor's account identifier.
 export function expertProfileSource(expert) {
-  return expert?.userId ? 'mentor' : 'demo';
+  return expert?.isMentorUpload ? 'mentor' : 'demo';
 }
 
 export const PROFILE_SOURCE_LABELS = {

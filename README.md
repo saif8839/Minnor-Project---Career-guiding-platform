@@ -62,6 +62,9 @@ The existing key is never replaced or rotated automatically. If the configured
 key returns HTTP 401, create a private development key yourself and update only
 your local ignored `server/.env`; never paste credentials into issues or chat.
 `GEMINI_MODEL` is optional and defaults to `gemini-flash-latest`.
+Set `JWT_SECRET` to a unique value of at least 32 varied characters. Startup
+rejects missing, weak or documented example secrets, and it refuses a production
+`MONGO_URI` without an explicit database name. `CLIENT_URL` is required in production.
 
 `client/.env` is optional: `/api` uses the Vite proxy to port 5000.
 See `client/.env.example`.
@@ -106,10 +109,10 @@ Server variables are documented in `server/.env.example`:
 | `DEV_MONGO_URI` | Required development database; explicit database name |
 | `MONGO_URI` | Existing production URI; used only in production mode |
 | `PORT` | API port; default 5000 |
-| `JWT_SECRET` | Authentication signing secret |
+| `JWT_SECRET` | Authentication signing secret; required, unique, at least 32 varied characters |
 | `GEMINI_API_KEY` | Server-only Gemini key; never a Vite variable |
 | `GEMINI_MODEL` | Optional Gemini model name; default `gemini-flash-latest` |
-| `CLIENT_URL` | Allowed frontend origin (without a path) |
+| `CLIENT_URL` | Allowed frontend origin (without a path); required in production |
 
 Client `VITE_API_URL` must include `/api` and is baked into the build;
 default `/api`, separate-host example `https://<api-host>/api`.
@@ -120,9 +123,11 @@ default `/api`, separate-host example `https://<api-host>/api`.
 - Before any future deployment, confirm the host explicitly sets
   `NODE_ENV=production`. Otherwise the new fail-closed configuration requires
   `DEV_MONGO_URI`. Hosting settings have not been verified locally.
-- Development rejects the same configured host/database as `MONGO_URI`, ignoring
-  credentials and query options. DNS aliases cannot be exhaustively detected;
-  database-scoped development credentials can provide stronger isolation.
+- Production requires `MONGO_URI` to contain an explicit database name; a URI
+  without one is rejected at startup. Development rejects the same configured
+  host/database as `MONGO_URI`, ignoring credentials and query options. DNS
+  aliases cannot be exhaustively detected; database-scoped development
+  credentials can provide stronger isolation.
   When sharing Atlas credentials, database selection is an application safeguard,
   not a database-level permission boundary.
 - Tests accept only a temporary loopback URI supplied directly by the test harness,
