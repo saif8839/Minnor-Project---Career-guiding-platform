@@ -11,6 +11,7 @@ import Card from '../components/ui/Card';
 import { Skeleton, SkeletonText } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import { buttonClasses } from '../utils/buttonClasses';
+import { explorerPathForSummary } from '../utils/pathUrl';
 import './workspace.css';
 
 export default function Summary() {
@@ -87,7 +88,7 @@ export default function Summary() {
                   )}
                   <div className="report-actions">
                     <Link className={buttonClasses()} to="/experts"><GraduationCap size={16} /> Meet the mentors</Link>
-                    <Link className={buttonClasses({ variant: 'secondary' })} to="/tree">Continue exploring <ArrowRight size={16} /></Link>
+                    <Link className={buttonClasses({ variant: 'secondary' })} to={explorerPathForSummary(requestedNodeIds)}>Continue exploring <ArrowRight size={16} /></Link>
                     <Button variant="ghost" onClick={startOver}><RotateCcw size={15} /> Start over</Button>
                   </div>
                 </>

@@ -1,0 +1,80 @@
+{
+  "report": "PathFinder Phase 3 graph audit",
+  "branch": "pathfinder-v2",
+  "baselineCommit": "a1aea09",
+  "date": "2026-12-21",
+  "scope": ["3A graph foundation", "3B branch exploration", "3C node details and responsive workspace", "3D path persistence, sharing and final verification"],
+  "tests": {
+    "client": { "passed": 57, "failed": 0 },
+    "server": { "passed": 43, "failed": 0 },
+    "lint": "passed",
+    "productionBuild": "passed",
+    "diffCheck": "clean"
+  },
+  "browserMatrix": [
+    { "width": 1920, "layout": "three-region desktop grid", "overflow": false },
+    { "width": 1440, "layout": "three-region desktop grid", "overflow": false },
+    { "width": 1280, "layout": "three-region desktop grid", "overflow": false },
+    { "width": 1024, "layout": "three-region desktop grid", "overflow": false },
+    { "width": 768, "layout": "single column, path collapsible", "overflow": false },
+    { "width": 390, "layout": "single column, path collapsed by default", "overflow": false },
+    { "width": 320, "layout": "single column, path collapsed by default", "overflow": false }
+  ],
+  "textScaling": {
+    "200PercentTextAt320": { "overflow": false },
+    "zoomEquivalent": { "cssWidth": 720, "devicePixelRatio": 2, "overflow": false },
+    "note": "Headless Chrome did not apply the browser zoom shortcut; 200% zoom was simulated with an equivalent 720 CSS-pixel viewport at 2x DPR."
+  },
+  "sharing": {
+    "format": "/tree?path=<id1>,<id2>,...",
+    "maxNodes": 32,
+    "objectIdValidation": true,
+    "duplicateValidation": true,
+    "contiguityValidation": true,
+    "singleNodeSupported": true,
+    "nonRootStartSupported": true,
+    "guestAccessVerified": true,
+    "refreshRestoreVerified": true,
+    "staleResponseProtection": true,
+    "clipboardSuccessVerified": true,
+    "clipboardFallbackVerified": true,
+    "urlReplaceNavigation": true,
+    "historyLengthBeforeBacktrack": 2,
+    "historyLengthAfterBacktrack": 2
+  },
+  "network": {
+    "restoreRequests": ["GET /api/nodes/single/:id per uncached path node", "GET /api/nodes/:id per ancestor without cached children"],
+    "cachedReexpandRequests": 0,
+    "selectionRequestsInGraph": 0,
+    "graphListSwitchRequests": 0,
+    "automaticAiPosts": 0,
+    "explicitSummaryPost": 1
+  },
+  "accessibility": {
+    "focusRing": "solid 2px coral, 2px offset",
+    "toolbarTargetHeightPx": 44,
+    "pathActionTargetHeightPx": 44,
+    "graphNodeToggleHeightPx": 30,
+    "reducedMotion": { "nodeTransition": "1e-05s", "canvasAnimation": "1e-05s" },
+    "contrast": {
+      "secondaryOnBackground": 7.11,
+      "mutedOnRaised": 5.0,
+      "coralOnSurface": 6.89,
+      "pearlOnBackground": 18.08,
+      "warningOnBackground": 10.8
+    }
+  },
+  "performance": {
+    "careerGraphChunk": { "rawKb": 194.33, "gzipKb": 63.07 },
+    "mainChunk": { "rawKb": 423.32, "gzipKb": 132.76 },
+    "careerGraphCss": { "rawKb": 19.34, "gzipKb": 3.76 },
+    "lazyLoadedGraph": true
+  },
+  "screenshots": "docs/screenshots/phase-3/",
+  "knownLimitations": [
+    "Redux is not persisted, so refresh re-fetches shared path data.",
+    "Deep branches may require panning on narrow screens.",
+    "Address-bar commas may be percent-encoded.",
+    "Real browser zoom and physical pinch gestures were not exercised in headless Chrome."
+  ]
+}

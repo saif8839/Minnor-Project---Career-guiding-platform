@@ -108,6 +108,35 @@ mapped to the new tokens so any future or legacy markup stays on-brand.
 - NodeCard is keyboard-operable with Enter/Space and exposes a descriptive
   `aria-label`.
 
+## Phase 3 explorer patterns
+
+The career workspace reuses the tokens above without a new visual language.
+
+- **Workspace shell:** `career-workspace--explorer` keeps a compact header and
+  a 75rem content shell. The desktop grid gives the graph the wide column and
+  stacks the selected path and node details in a narrow rail. Below 64rem the
+  regions become one column: path, graph, details.
+- **Path panel:** `PathPanel` wraps `PathSteps` in a disclosure with
+  `aria-expanded`, a step count, **Copy path link** and the summary action.
+  The panel starts open at desktop widths and closed below 1024px.
+- **Share feedback:** clipboard success is announced in a polite live region.
+  Failure shows an alert plus a read-only, focused-selectable URL input.
+  Feedback uses text and icons, never color alone.
+- **Node details:** `NodeDetailPanel` shows only stored name, category, icon,
+  description and tags. The AI-suggested badge appears only for stored
+  `origin` values `search` or `expansion`. Next steps are stored `parentId`
+  children. Loading, error, retry, terminal and explicit-suggestion states
+  share the existing `Alert` and `Button` primitives.
+- **Graph surface:** dark dotted canvas, 224px nodes with category accent
+  borders, coral selected edges and a frosted control bar. Node expand
+  controls are separate from selection.
+- **Typography and wrapping:** Space Grotesk for headings and node labels,
+  Inter for body copy. Long labels, descriptions and tags use
+  `overflow-wrap: anywhere`; descriptions preserve stored line breaks.
+- **Targets and motion:** toolbars and path actions are at least 44px.
+  Graph-node inline toggles are 30px, above the WCAG 2.2 minimum. Reduced
+  motion collapses graph transitions and animations.
+
 ## Conventions
 
 - Keep surfaces dark; reserve crimson/coral for active state, primary actions,

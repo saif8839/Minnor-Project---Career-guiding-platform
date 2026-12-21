@@ -81,8 +81,8 @@
 .report-outcomes svg { align-self: start; margin-top: .3rem; }
 .report-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .report-loading { border: 1px solid var(--color-border); border-radius: var(--radius-xl); }
-.explorer-view-switch { display: inline-flex; gap: .25rem; padding: .3rem; margin-bottom: .7rem; border: 1px solid var(--color-border-strong); border-radius: .8rem; background: var(--color-surface); }
-.explorer-view-switch button { min-width: 5rem; min-height: 44px; padding: .35rem .8rem; border-radius: .55rem; color: var(--color-text-primary); cursor: pointer; }
+.explorer-view-switch { display: inline-flex; max-width: 100%; gap: .25rem; padding: .3rem; margin-bottom: .7rem; border: 1px solid var(--color-border-strong); border-radius: .8rem; background: var(--color-surface); }
+.explorer-view-switch button { min-width: min(5rem, 30vw); min-height: 44px; padding: .35rem min(.8rem, 3vw); border-radius: .55rem; color: var(--color-text-primary); cursor: pointer; }
 .explorer-view-switch button[aria-pressed=true] { background: var(--color-crimson-deep); color: #fff; }
 .explorer-view-switch button:focus-visible { outline: 2px solid var(--color-coral); }
 .graph-instructions { color: #c8bfc0; font-size: .85rem; margin-bottom: .75rem; }
@@ -99,6 +99,12 @@
 .path-toggle:hover { border-color: var(--color-coral); }
 .path-toggle:focus-visible, .detail-next-list button:focus-visible { outline: 2px solid var(--color-coral); outline-offset: 2px; }
 .graph-workspace .path-steps { margin: .7rem 1rem 1rem; }
+.path-share { display: grid; gap: .45rem; padding: .7rem 1rem; border-top: 1px solid var(--color-border); }
+.path-share button, .path-submit button { min-height: 44px; }
+.path-share-note { display: flex; align-items: start; gap: .35rem; color: var(--color-text-secondary); font-size: .76rem; line-height: 1.45; }
+.path-share-note svg { flex: none; margin-top: .15rem; color: var(--color-coral); }
+.path-share-input { width: 100%; min-height: 2.75rem; padding: .4rem .55rem; border: 1px solid var(--color-border-strong); border-radius: .5rem; color: var(--workspace-pearl); background: #251d1e; font-size: .78rem; }
+.path-share-input:focus-visible { outline: 2px solid var(--color-coral); outline-offset: 2px; }
 .graph-workspace .path-submit { padding: .85rem 1rem; }
 .graph-workspace .path-submit p { font-size: .74rem; }
 .detail-placeholder { color: var(--color-text-secondary); line-height: 1.55; }

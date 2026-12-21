@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Compass, Flag, GitBranch, Search, Sparkles } from 'lucide-react';
-import { addToPath, chooseGraphNode, fetchChildren, generateChildren, selectPathStep, toggleBranchAndLoad } from '../store/slices/treeSlice';
+import { addToPath, chooseGraphNode, clearRestore, fetchChildren, generateChildren, resetTree, restorePath, selectPathStep, toggleBranchAndLoad } from '../store/slices/treeSlice';
 import { validSelectedPath } from '../store/graphPath';
+import { parsePathParam, serializePathParam, shouldRestorePath } from '../utils/pathUrl';
 import { fetchSummary } from '../store/slices/summarySlice';
 import NodeCard from '../components/NodeCard';
 import PathPanel from '../components/PathPanel';
@@ -23,10 +24,18 @@ export default function Tree() {
   const [graphViewport, setGraphViewport] = useState(null);
   const [pathOpen, setPathOpen] = useState(() =>
     typeof window === 'undefined' || window.matchMedia('(min-width: 64rem)').matches);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const pathParam = searchParams.get('path');
+  const pathIssue = useMemo(() => {
+    const { error } = parsePathParam(pathParam);
+    return error ? { param: pathParam, ...error } : null;
+  }, [pathParam]);
+  const lastWritten = useRef(null);
+  const requested = useRef(null);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const {
-    selectedPath, rootNode, graphChildren, graphNodes, branches, expanded,
+    selectedPath, rootNode, graphChildren, graphNodes, branches, expanded, restore,
   } = useSelector((s) => s.tree);
   const active = selectedPath.at(-1) ?? rootNode;
   const branchId = active?._id ?? 'root';
@@ -36,10 +45,63 @@ export default function Tree() {
   const loaded = Object.hasOwn(graphChildren, branchId);
   const path = validSelectedPath(selectedPath, rootNode?._id, graphNodes);
 
+  // Restore a shared path once, unless this explorer wrote the current URL.
+  useEffect(() => {
+    if (!pathParam) {
+      requested.current = null;
+      if (restore.error || restore.ids.length) dispatch(clearRestore());
+      return;
+    }
+    if (pathIssue || !shouldRestorePath(pathParam, lastWritten.current) || requested.current === pathParam) return;
+    const { ids } = parsePathParam(pathParam);
+    requested.current = pathParam;
+    dispatch(restorePath(ids));
+  }, [pathParam, pathIssue, dispatch, restore.error, restore.ids.length]);
+
+  // Keep the URL in step with selection and backtracking without a history entry.
+  useEffect(() => {
+    const desired = selectedPath.length ? serializePathParam(selectedPath.map(node => node._id)) : null;
+    const restored = !restore.loading && !restore.error && desired === pathParam;
+    const blocked = pathParam && !lastWritten.current && !restored &&
+      (requested.current === pathParam || restore.loading || restore.error || pathIssue?.param === pathParam);
+    if (blocked) return;
+    if (desired === pathParam) {
+      lastWritten.current = pathParam;
+      return;
+    }
+    lastWritten.current = desired;
+    requested.current = desired;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (desired) next.set('path', desired);
+      else next.delete('path');
+      return next;
+    }, { replace: true });
+  }, [selectedPath, pathParam, pathIssue, restore.loading, restore.error, setSearchParams]);
+
   // Returning from a report should resume the last selected branch, not its root.
   useEffect(() => {
+    if (pathParam && !restore.error && !pathIssue) return;
     if (view === 'list' || branchId === 'root') dispatch(fetchChildren(branchId));
-  }, [branchId, view, dispatch]);
+  }, [branchId, view, dispatch, pathParam, restore.error, pathIssue]);
+
+  function clearSharedPath() {
+    requested.current = pathParam;
+    lastWritten.current = null;
+    dispatch(clearRestore());
+    dispatch(resetTree());
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('path');
+      return next;
+    }, { replace: true });
+  }
+
+  function retrySharedPath() {
+    if (!restore.ids.length) return;
+    requested.current = serializePathParam(restore.ids);
+    dispatch(restorePath(restore.ids));
+  }
 
   function summarise() {
     if (!path.length) return;
@@ -54,6 +116,7 @@ export default function Tree() {
 
   const pathPanel = (
     <PathPanel nodes={selectedPath} canSummarise={!!path.length} open={pathOpen}
+      shareIds={selectedPath.map(node => node._id)}
       onToggle={() => setPathOpen(value => !value)}
       onSelect={id => dispatch(selectPathStep(id))} onSummarise={summarise} />
   );
@@ -111,12 +174,26 @@ export default function Tree() {
           </div>
         </header>
         <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {active ? `Selected ${active.label}, step ${selectedPath.length}.` : 'No career step selected.'}
+          {restore.loading ? 'Loading shared path.'
+            : pathIssue || restore.error ? 'The shared path could not be opened.'
+              : active ? `Selected ${active.label}, step ${selectedPath.length}.` : 'No career step selected.'}
         </p>
         <div className="explorer-view-switch" role="group" aria-label="Explorer view">
           <button type="button" aria-pressed={view === 'graph'} onClick={() => setView('graph')}>Graph</button>
           <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
         </div>
+        {(pathIssue || restore.error) && (
+          <Alert variant="warning" className="mb-4"
+            title={pathIssue ? 'This shared path is invalid' : 'The shared path could not be loaded'}
+            actions={<>
+              {restore.error && restore.code === 'PATH_FETCH_FAILED' && (
+                <Button variant="secondary" size="sm" onClick={retrySharedPath}>Retry loading</Button>
+              )}
+              <Button variant="ghost" size="sm" onClick={clearSharedPath}>Clear path</Button>
+            </>}>
+            {pathIssue?.message || restore.error}
+          </Alert>
+        )}
         {view === 'graph' ? (
           <div className="graph-workspace">
             <section className="graph-stage" aria-label="Career graph workspace">
