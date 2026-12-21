@@ -25,6 +25,10 @@ test('layout is deterministic, left-to-right, with separated siblings and center
   assert.ok(pos.c.x >= pos.a.x + NODE_WIDTH);
   assert.ok(Math.abs(pos.b.y - pos.c.y) >= NODE_HEIGHT);
   assert.equal(pos.r.y, (pos.c.y + pos.b.y) / 2);
+  const tall = layoutGraph(graph, { b: 280 });
+  const adjusted = Object.fromEntries(tall.nodes.map(n => [n.id, n.position]));
+  assert.ok(adjusted.b.y >= adjusted.c.y + NODE_HEIGHT + 48);
+  assert.equal(tall.nodes.find(n => n.id === 'b').data.node._id, 'b');
 });
 
 test('handles separate roots and cycles without inventing edges', () => {

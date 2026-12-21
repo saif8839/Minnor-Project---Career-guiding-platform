@@ -250,4 +250,13 @@ const treeSlice = createSlice({
 });
 
 export const { setRootNode, addToPath, chooseGraphNode, selectPathStep, toggleBranch, resetTree } = treeSlice.actions;
+
+export const toggleBranchAndLoad = id => (dispatch, getState) => {
+  const tree = getState().tree;
+  if (!tree.graphNodes[String(id)]) return;
+  const opening = !tree.expanded[id];
+  dispatch(toggleBranch(id));
+  if (opening) return dispatch(fetchChildren(id));
+};
+
 export default treeSlice.reducer;

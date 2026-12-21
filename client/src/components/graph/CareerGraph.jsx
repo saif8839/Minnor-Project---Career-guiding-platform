@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { chooseGraphNode, fetchChildren, generateChildren, toggleBranch } from '../../store/slices/treeSlice';
+import { chooseGraphNode, fetchChildren, generateChildren, toggleBranchAndLoad } from '../../store/slices/treeSlice';
 import CareerNode from './CareerNode';
 import PathwayEdge from './PathwayEdge';
 import GraphControls from './GraphControls';
@@ -18,22 +18,18 @@ const edgeTypes = { pathway: PathwayEdge };
 function GraphView({ savedViewport, onSaveViewport }) {
   const dispatch = useDispatch();
   const { rootNode, selectedPath, graphChildren, graphNodes, graphChildIds, expanded, branches } = useSelector(s => s.tree);
-  const expand = useCallback(id => {
-    if (!expanded[id]) {
-      dispatch(toggleBranch(id));
-      dispatch(fetchChildren(id));
-    } else dispatch(toggleBranch(id));
-  }, [dispatch, expanded]);
+  const expand = useCallback(id => dispatch(toggleBranchAndLoad(id)), [dispatch]);
   const retry = useCallback(id => dispatch(fetchChildren(id)), [dispatch]);
   const generate = useCallback(id => dispatch(generateChildren(id)), [dispatch]);
+  const [measurements, setMeasurements] = useState({});
   const { nodes: layoutNodes, edges } = useMemo(
     () => {
       const { roots, children } = visibleGraph(rootNode, graphNodes, graphChildIds, expanded);
-      return layoutGraph(projectGraph(roots, children, selectedPath));
+      const heights = Object.fromEntries(Object.entries(measurements).map(([id, size]) => [id, size.height]));
+      return layoutGraph(projectGraph(roots, children, selectedPath), heights);
     },
-    [rootNode, graphNodes, graphChildIds, expanded, selectedPath],
+    [rootNode, graphNodes, graphChildIds, expanded, selectedPath, measurements],
   );
-  const [measurements, setMeasurements] = useState({});
   const nodes = useMemo(() => layoutNodes.map(node => ({
     ...node,
     measured: measurements[node.id],
@@ -70,6 +66,27 @@ function GraphView({ savedViewport, onSaveViewport }) {
   const activeId = selectedPath.at(-1)?._id ?? null;
   const positionKey = `${rootId}:${activeId ?? 'none'}:${activeId && expanded[activeId] && graphChildIds[activeId]?.length ? 'open' : 'closed'}`;
   const positionedFor = useRef(savedViewport?.rootId === rootId ? savedViewport.positionKey : null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === 'undefined') return;
+    let previous = { width: canvas.clientWidth, height: canvas.clientHeight };
+    const observer = new ResizeObserver(() => {
+      const next = { width: canvas.clientWidth, height: canvas.clientHeight };
+      if (previous.width && previous.height && next.width && next.height &&
+        (next.width !== previous.width || next.height !== previous.height)) {
+        const viewport = flow.getViewport();
+        // Keep the same graph-space point centered on orientation or layout changes.
+        flow.setViewport({
+          x: viewport.x + (next.width - previous.width) / 2,
+          y: viewport.y + (next.height - previous.height) / 2,
+          zoom: viewport.zoom,
+        }, { duration: 0 });
+      }
+      previous = next;
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [flow]);
   useEffect(() => {
     if (!initialized || !nodes.length || positionedFor.current === positionKey) return;
     const measured = flow.getNodes();

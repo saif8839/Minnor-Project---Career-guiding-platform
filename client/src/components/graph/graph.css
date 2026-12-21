@@ -29,7 +29,7 @@
 .graph-canvas .graph-edge--inactive { stroke: #766467; stroke-width: 1.5; }
 .graph-canvas .graph-edge--selected { stroke: url(#graph-path-gradient); stroke-width: 3; filter: drop-shadow(0 0 4px #d43d4066); }
 .graph-controls { position: absolute; z-index: 5; bottom: 1rem; left: 1rem; display: flex; gap: .3rem; padding: .3rem; border: 1px solid #6c5558; border-radius: .8rem; background: #241d1ef0; }
-.graph-controls button { display: grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; border-radius: .5rem; color: #fff5f5; cursor: pointer; }
+.graph-controls button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: .5rem; color: #fff5f5; cursor: pointer; }
 .graph-controls button:hover, .graph-controls button:focus-visible { background: #61383c; outline: 2px solid #ff9b90; }
 .graph-controls button:disabled { opacity: .4; cursor: not-allowed; }
 .graph-empty { position: absolute; top: 50%; left: 50%; width: min(90%, 24rem); transform: translate(-50%, -50%); text-align: center; color: #d5c7c8; pointer-events: none; }

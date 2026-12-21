@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { Compass, FileText, Flag, GitBranch, Route, Search, Sparkles } from 'lucide-react';
-import { addToPath, fetchChildren, generateChildren, selectPathStep } from '../store/slices/treeSlice';
+import { Compass, Flag, GitBranch, Search, Sparkles } from 'lucide-react';
+import { addToPath, chooseGraphNode, fetchChildren, generateChildren, selectPathStep, toggleBranchAndLoad } from '../store/slices/treeSlice';
 import { validSelectedPath } from '../store/graphPath';
 import { fetchSummary } from '../store/slices/summarySlice';
 import NodeCard from '../components/NodeCard';
-import PathSteps from '../components/PathSteps';
+import PathPanel from '../components/PathPanel';
+import NodeDetailPanel from '../components/NodeDetailPanel';
 import SearchBar from '../components/SearchBar';
 import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
@@ -20,15 +21,19 @@ const CareerGraph = lazy(() => import('../components/graph/CareerGraph'));
 export default function Tree() {
   const [view, setView] = useState('graph');
   const [graphViewport, setGraphViewport] = useState(null);
+  const [pathOpen, setPathOpen] = useState(() =>
+    typeof window === 'undefined' || window.matchMedia('(min-width: 64rem)').matches);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const {
-    selectedPath, rootNode, graphChildren, graphNodes, branches,
+    selectedPath, rootNode, graphChildren, graphNodes, branches, expanded,
   } = useSelector((s) => s.tree);
   const active = selectedPath.at(-1) ?? rootNode;
   const branchId = active?._id ?? 'root';
   const children = graphChildren[branchId] ?? [];
   const status = branches[branchId];
+  const parent = selectedPath.at(-2) ?? null;
+  const loaded = Object.hasOwn(graphChildren, branchId);
   const path = validSelectedPath(selectedPath, rootNode?._id, graphNodes);
 
   // Returning from a report should resume the last selected branch, not its root.
@@ -41,6 +46,17 @@ export default function Tree() {
     dispatch(fetchSummary({ nodeIds: path.map(node => node._id), path }));
     navigate('/summary');
   }
+
+  function selectNext(node) {
+    if (!expanded[branchId]) dispatch(toggleBranchAndLoad(branchId));
+    dispatch(chooseGraphNode(node));
+  }
+
+  const pathPanel = (
+    <PathPanel nodes={selectedPath} canSummarise={!!path.length} open={pathOpen}
+      onToggle={() => setPathOpen(value => !value)}
+      onSelect={id => dispatch(selectPathStep(id))} onSummarise={summarise} />
+  );
 
   function options() {
     if (status?.loading) return (
@@ -81,7 +97,7 @@ export default function Tree() {
   }
 
   return (
-    <div className="career-workspace">
+    <div className="career-workspace career-workspace--explorer">
       <div className="workspace-shell">
         <header className="workspace-header explorer-header">
           <div>
@@ -94,42 +110,43 @@ export default function Tree() {
             <SearchBar />
           </div>
         </header>
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {active ? `Selected ${active.label}, step ${selectedPath.length}.` : 'No career step selected.'}
+        </p>
         <div className="explorer-view-switch" role="group" aria-label="Explorer view">
           <button type="button" aria-pressed={view === 'graph'} onClick={() => setView('graph')}>Graph</button>
           <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
         </div>
-        {view === 'graph' && (
-          <>
-            <p className="graph-instructions">Select a node to follow its path; use its arrow to expand options. Drag to pan, scroll or pinch to zoom.</p>
-            {!rootNode && branches.root?.error && <Alert variant="warning" title="Couldn’t load starting points">
-              {branches.root.error} <Button variant="secondary" onClick={() => dispatch(fetchChildren('root'))}>Retry loading</Button>
-            </Alert>}
-            <Suspense fallback={<p role="status" className="workspace-status">Loading career graph…</p>}>
-              <CareerGraph savedViewport={graphViewport} onSaveViewport={setGraphViewport} />
-            </Suspense>
-          </>
+        {view === 'graph' ? (
+          <div className="graph-workspace">
+            <section className="graph-stage" aria-label="Career graph workspace">
+              <p className="graph-instructions">Select a node to follow its path; use its arrow to expand options. Drag to pan, scroll or pinch to zoom.</p>
+              {!rootNode && branches.root?.error && <Alert variant="warning" title="Couldn’t load starting points">
+                {branches.root.error} <Button variant="secondary" onClick={() => dispatch(fetchChildren('root'))}>Retry loading</Button>
+              </Alert>}
+              <Suspense fallback={<p role="status" className="workspace-status">Loading career graph…</p>}>
+                <CareerGraph savedViewport={graphViewport} onSaveViewport={setGraphViewport} />
+              </Suspense>
+            </section>
+            {pathPanel}
+            <NodeDetailPanel node={selectedPath.at(-1) ?? null} children={children} loaded={loaded} status={status}
+              expanded={!!expanded[branchId]} parent={parent}
+              onToggle={() => dispatch(toggleBranchAndLoad(branchId))}
+              onBack={() => dispatch(selectPathStep(parent._id))}
+              onSelectNext={selectNext}
+              onRetry={() => dispatch(fetchChildren(branchId))}
+              onGenerate={() => dispatch(generateChildren(branchId))} />
+          </div>
+        ) : (
+          <div className="explorer-layout">
+            {pathPanel}
+            <section className="option-region" aria-labelledby="options-title">
+              <p className="workspace-kicker"><GitBranch size={15} /> Available options</p>
+              <h2 id="options-title">{active ? <>After <span>{active.label}</span></> : 'Choose your starting point'}</h2>
+              {options()}
+            </section>
+          </div>
         )}
-        <div className={`explorer-layout ${view === 'graph' ? 'explorer-layout--graph' : ''}`}>
-          <Card as="aside" className="path-panel" aria-labelledby="path-title">
-            <div className="panel-heading"><Route size={19} /><h2 id="path-title">Selected path</h2></div>
-            {selectedPath.length ? (
-              <PathSteps nodes={selectedPath} onSelect={id => dispatch(selectPathStep(id))} />
-            ) : (
-              <p className="path-placeholder">Your steps will appear here as you explore.</p>
-            )}
-            <div className="path-submit">
-              <Button id="summarise-path-btn" disabled={!path.length} className="w-full" onClick={summarise}>
-                <FileText size={16} /> Generate summary
-              </Button>
-              <p>{selectedPath.length ? 'Review the timeline and guidance for these steps.' : 'Choose a starting point to generate a summary.'}</p>
-            </div>
-          </Card>
-          {view === 'list' && <section className="option-region" aria-labelledby="options-title">
-            <p className="workspace-kicker"><GitBranch size={15} /> Available options</p>
-            <h2 id="options-title">{active ? <>After <span>{active.label}</span></> : 'Choose your starting point'}</h2>
-            {options()}
-          </section>}
-        </div>
       </div>
     </div>
   );

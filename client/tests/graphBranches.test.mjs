@@ -4,7 +4,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import axiosInstance from '../src/api/axios.js';
 import treeReducer, {
   addToPath, chooseGraphNode, fetchChildren, generateChildren, resetTree,
-  selectPathStep, setRootNode, toggleBranch,
+  selectPathStep, setRootNode, toggleBranch, toggleBranchAndLoad,
 } from '../src/store/slices/treeSlice.js';
 import summaryReducer, { fetchSummary } from '../src/store/slices/summarySlice.js';
 import { ancestorPath, validSelectedPath } from '../src/store/graphPath.js';
@@ -21,6 +21,21 @@ const graph = tree => layoutGraph(projectGraph(
   ...Object.values(visibleGraph(tree.rootNode, tree.graphNodes, tree.graphChildIds, tree.expanded)),
   tree.selectedPath,
 ));
+
+test('detail and graph expansion share one cached direct-child request', async () => {
+  const store = makeStore();
+  const calls = [];
+  axiosInstance.defaults.adapter = async config => {
+    calls.push(config.url);
+    return response(config, [a, b]);
+  };
+  store.dispatch(setRootNode(root));
+  await store.dispatch(toggleBranchAndLoad('r'));
+  store.dispatch(toggleBranchAndLoad('r'));
+  await store.dispatch(toggleBranchAndLoad('r'));
+  assert.deepEqual(calls, ['/nodes/r']);
+  assert.deepEqual(graph(store.getState().tree).nodes.map(node => node.id), ['r', 'a', 'b']);
+});
 
 test('expansion, collapse and cached re-expansion share state across graph and list', async () => {
   const store = makeStore();

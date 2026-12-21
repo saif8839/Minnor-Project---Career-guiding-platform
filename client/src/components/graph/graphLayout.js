@@ -59,26 +59,42 @@ export function projectGraph(root, childrenByParent = {}, selectedPath = []) {
   return { nodes, edges, selected };
 }
 
-export function layoutGraph(projected) {
+export function layoutGraph(projected, heights = {}) {
   const children = new Map(projected.nodes.map(n => [String(n._id), []]));
   for (const edge of projected.edges) children.get(edge.source).push(edge.target);
   const positions = new Map();
-  let row = 0;
-  const place = (id, depth) => {
+  const sizes = new Map();
+  const height = id => Math.max(NODE_HEIGHT, heights[id] ?? NODE_HEIGHT);
+  const size = id => {
+    if (sizes.has(id)) return sizes.get(id);
     const descendants = children.get(id) ?? [];
-    let y;
-    if (!descendants.length) {
-      y = row * (NODE_HEIGHT + ROW_GAP);
-      row++;
-    } else {
-      const ys = descendants.map(child => place(child, depth + 1));
-      y = (ys[0] + ys.at(-1)) / 2;
-    }
-    positions.set(id, { x: depth * (NODE_WIDTH + COLUMN_GAP), y });
-    return y;
+    const childHeight = descendants.reduce((sum, child) => sum + size(child), 0) +
+      Math.max(0, descendants.length - 1) * ROW_GAP;
+    const result = Math.max(height(id), childHeight);
+    sizes.set(id, result);
+    return result;
   };
+  const place = (id, depth, start) => {
+    const descendants = children.get(id) ?? [];
+    const total = descendants.reduce((sum, child) => sum + size(child), 0) +
+      Math.max(0, descendants.length - 1) * ROW_GAP;
+    let next = start + (size(id) - total) / 2;
+    for (const child of descendants) {
+      place(child, depth + 1, next);
+      next += size(child) + ROW_GAP;
+    }
+    positions.set(id, {
+      x: depth * (NODE_WIDTH + COLUMN_GAP),
+      y: start + (size(id) - height(id)) / 2,
+    });
+  };
+  let next = 0;
   projected.nodes.filter(n => !projected.edges.some(e => e.target === String(n._id)))
-    .forEach(n => place(String(n._id), 0));
+    .forEach(n => {
+      const id = String(n._id);
+      place(id, 0, next);
+      next += size(id) + ROW_GAP;
+    });
   return {
     nodes: projected.nodes.map(n => ({
       id: String(n._id),
