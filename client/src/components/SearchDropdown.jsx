@@ -75,7 +75,7 @@ export default function SearchDropdown({ onSelect }) {
               key={node._id}
               type="button"
               onClick={() => onSelect(node)}
-              className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-crimson/[0.06] focus-visible:bg-crimson/10 focus-visible:outline-none"
+              className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-[background-color] hover:bg-crimson/[0.06] focus-visible:bg-crimson/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coral"
               id={`search-result-${node._id}`}
             >
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-surface text-coral">
@@ -105,8 +105,8 @@ export default function SearchDropdown({ onSelect }) {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t border-border bg-surface-raised/60 px-4 py-2">
-        <p className="text-[11px] text-text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-surface-raised/60 px-4 py-2">
+        <p className="text-xs text-text-muted">
           {results.length} result{results.length !== 1 ? 's' : ''}
           {generated ? ' · AI suggestions' : ' · Click any to start your career tree'}
         </p>

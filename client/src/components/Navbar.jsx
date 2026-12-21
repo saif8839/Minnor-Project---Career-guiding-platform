@@ -95,7 +95,7 @@ export default function Navbar() {
   }, [menuOpen]);
 
   const desktopLinkClass = ({ isActive }) =>
-    `group relative rounded-sm px-3 py-2 text-body-sm font-medium transition-colors ${focusRing} ${
+    `group relative whitespace-nowrap rounded-sm px-2.5 py-2 text-body-sm font-medium transition-colors lg:px-3 ${focusRing} ${
       isActive ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'
     }`;
 
@@ -126,19 +126,19 @@ export default function Navbar() {
       ref={headerRef}
       className="fixed inset-x-0 top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-xl"
     >
-      <nav aria-label="Primary" className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="flex h-16 items-center justify-between gap-4">
+      <nav aria-label="Primary" className="@container mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex h-16 items-center justify-between gap-2 lg:gap-4">
           <Link
             to="/"
             onClick={closeMenu}
             aria-label="PathFinder home"
-            className={`rounded-md transition-opacity hover:opacity-90 ${focusRing}`}
+            className={`nav-brand rounded-md transition-opacity hover:opacity-90 ${focusRing}`}
           >
             <Wordmark />
           </Link>
 
           {/* Desktop navigation */}
-          <div className="hidden items-center gap-1 md:flex">
+          <div className="hidden items-center gap-0.5 @min-[45rem]:flex lg:gap-1">
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={desktopLinkClass}>
                 {({ isActive }) => (
@@ -157,7 +157,7 @@ export default function Navbar() {
           </div>
 
           {/* Desktop auth actions */}
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-1.5 @min-[45rem]:flex lg:gap-2">
             {!initialized ? (
               <Skeleton className="h-9 w-32" />
             ) : restoreFailed ? (
@@ -172,14 +172,14 @@ export default function Navbar() {
               </>
             ) : isAuthenticated ? (
               <>
-                <div className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-2.5">
+                <div className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-2 lg:pr-2.5">
                   <span
                     aria-hidden="true"
-                    className="grid h-7 w-7 place-items-center rounded-full bg-[linear-gradient(140deg,#D43D40,#851919)] text-[11px] font-bold text-white"
+                    className="grid h-7 w-7 place-items-center rounded-full bg-[linear-gradient(140deg,#D43D40,#851919)] text-xs font-bold text-white"
                   >
                     {initials}
                   </span>
-                  <span className="max-w-[8rem] truncate text-xs font-medium text-text-primary">
+                  <span className="max-w-[4rem] truncate text-xs font-medium text-text-primary lg:max-w-[8rem]">
                     {user?.name || 'User'}
                   </span>
                   {statusBadges}
@@ -213,7 +213,7 @@ export default function Navbar() {
           <button
             ref={menuButtonRef}
             type="button"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface/70 text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover md:hidden ${focusRing}`}
+            className={`nav-menu-toggle inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface/70 text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover @min-[45rem]:hidden ${focusRing}`}
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
@@ -232,7 +232,7 @@ export default function Navbar() {
           <div
             id="mobile-navigation"
             ref={mobilePanelRef}
-            className="animate-fade-in border-t border-border pb-5 pt-3 md:hidden"
+            className="animate-fade-in border-t border-border pb-5 pt-3 @min-[45rem]:hidden"
           >
             <div className="flex flex-col gap-1">
               {navItems.map((item) => (

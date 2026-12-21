@@ -46,7 +46,7 @@ export default function Tooltip({ label, children, side = 'bottom', className = 
         <span
           id={id}
           role="tooltip"
-          className={`animate-fade-in pointer-events-none absolute z-50 whitespace-nowrap rounded-sm border border-border-strong bg-surface-hover px-2 py-1 text-[11px] font-medium text-text-primary shadow-raised ${
+          className={`animate-fade-in pointer-events-none absolute z-50 whitespace-nowrap rounded-sm border border-border-strong bg-surface-hover px-2 py-1 text-xs font-medium text-text-primary shadow-raised ${
             positions[side] ?? positions.bottom
           }`}
         >

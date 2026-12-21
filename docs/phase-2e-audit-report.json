@@ -1,0 +1,4132 @@
+{
+  "pages": {
+    "home@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "videoDialog@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "home@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "search@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "home@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "home@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "home@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "home@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "home@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "search@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "videoDialog@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "home@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "login@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "signup@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "experts@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treeEmpty@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "treePath@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "summary@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "upload@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "notFound@1920": {
+      "overflow": {
+        "doc": 1920,
+        "body": 1920,
+        "inner": 1920,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "mobileNav@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "longExperts@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "longDialog@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "longSummary@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "longExperts@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "longDialog@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "longSummary@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-home@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-login@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-signup@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-experts@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-videoDialog@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-tree@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-summary@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-upload@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-notFound@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-home@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-login@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-signup@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-experts@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-videoDialog@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-tree@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-summary@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-upload@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-notFound@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-home@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-login@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-signup@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-experts@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-videoDialog@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-tree@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-summary@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-upload@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-notFound@640": {
+      "overflow": {
+        "doc": 640,
+        "body": 640,
+        "inner": 640,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-home@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-login@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-signup@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-experts@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-videoDialog@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-tree@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-summary@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-upload@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-notFound@768": {
+      "overflow": {
+        "doc": 768,
+        "body": 768,
+        "inner": 768,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Page not found"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-home@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-login@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-signup@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-experts@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-tree@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-summary@1024": {
+      "overflow": {
+        "doc": 1024,
+        "body": 1024,
+        "inner": 1024,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-home@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-login@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-signup@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-experts@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-tree@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-summary@1280": {
+      "overflow": {
+        "doc": 1280,
+        "body": 1280,
+        "inner": 1280,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-home@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-login@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-signup@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-experts@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-tree@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Career explorer"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-summary@1440": {
+      "overflow": {
+        "doc": 1440,
+        "body": 1440,
+        "inner": 1440,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Your career roadmap"
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-mobileNav@320": {
+      "overflow": {
+        "doc": 320,
+        "body": 320,
+        "inner": 320,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "largeText-mobileNav@390": {
+      "overflow": {
+        "doc": 390,
+        "body": 390,
+        "inner": 390,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom200-home": {
+      "overflow": {
+        "doc": 720,
+        "body": 720,
+        "inner": 720,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom200-login": {
+      "overflow": {
+        "doc": 720,
+        "body": 720,
+        "inner": 720,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom200-experts": {
+      "overflow": {
+        "doc": 720,
+        "body": 720,
+        "inner": 720,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom200-signup": {
+      "overflow": {
+        "doc": 720,
+        "body": 720,
+        "inner": 720,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom400-home": {
+      "overflow": {
+        "doc": 360,
+        "body": 360,
+        "inner": 360,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Follow your curiosity."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom400-login": {
+      "overflow": {
+        "doc": 360,
+        "body": 360,
+        "inner": 360,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Welcome back to your path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom400-experts": {
+      "overflow": {
+        "doc": 360,
+        "body": 360,
+        "inner": 360,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Learn from people who have walked the path."
+      ],
+      "title": "PathFinder – Career Counselling"
+    },
+    "zoom400-signup": {
+      "overflow": {
+        "doc": 360,
+        "body": 360,
+        "inner": 360,
+        "offenders": []
+      },
+      "smallText": [],
+      "tinyTargets": [
+        {
+          "tag": "A",
+          "cls": "sr-only focus:not-sr-only focus:fixed focus:left-4",
+          "text": "Skip to main content",
+          "w": 1,
+          "h": 1
+        }
+      ],
+      "lowContrast": [],
+      "unnamed": [],
+      "dupIds": [],
+      "imgsNoAlt": 0,
+      "h1": [
+        "Begin where curiosity leads."
+      ],
+      "title": "PathFinder – Career Counselling"
+    }
+  },
+  "checks": {
+    "Mobile menu moves focus to first link": true,
+    "Escape closes mobile menu and returns focus to toggle": true,
+    "navbar@768": {
+      "viewport": 768,
+      "rowHeight": 64,
+      "logo": {
+        "left": 24,
+        "right": 159
+      },
+      "nav": {
+        "left": 183,
+        "right": 469,
+        "height": 38
+      },
+      "actions": {
+        "left": 494,
+        "right": 744,
+        "height": 38
+      },
+      "linkRects": [
+        {
+          "text": "Home",
+          "top": 13,
+          "height": 38,
+          "scrollW": 60,
+          "clientW": 60
+        },
+        {
+          "text": "Explore",
+          "top": 13,
+          "height": 38,
+          "scrollW": 70,
+          "clientW": 70
+        },
+        {
+          "text": "Mentors",
+          "top": 13,
+          "height": 38,
+          "scrollW": 75,
+          "clientW": 75
+        },
+        {
+          "text": "My Path",
+          "top": 13,
+          "height": 38,
+          "scrollW": 75,
+          "clientW": 75
+        }
+      ],
+      "docScroll": 768,
+      "inner": 768
+    },
+    "Navbar single row at 768": true,
+    "No horizontal overflow in header at 768": true,
+    "Nav links stay on one line at 768": true,
+    "Header groups do not overlap at 768": true,
+    "Header actions fit in viewport at 768": true,
+    "navbar@1024": {
+      "viewport": 1024,
+      "rowHeight": 64,
+      "logo": {
+        "left": 24,
+        "right": 159
+      },
+      "nav": {
+        "left": 266,
+        "right": 574,
+        "height": 38
+      },
+      "actions": {
+        "left": 682,
+        "right": 1000,
+        "height": 38
+      },
+      "linkRects": [
+        {
+          "text": "Home",
+          "top": 13,
+          "height": 38,
+          "scrollW": 64,
+          "clientW": 64
+        },
+        {
+          "text": "Explore",
+          "top": 13,
+          "height": 38,
+          "scrollW": 74,
+          "clientW": 74
+        },
+        {
+          "text": "Mentors",
+          "top": 13,
+          "height": 38,
+          "scrollW": 79,
+          "clientW": 79
+        },
+        {
+          "text": "My Path",
+          "top": 13,
+          "height": 38,
+          "scrollW": 79,
+          "clientW": 79
+        }
+      ],
+      "docScroll": 1024,
+      "inner": 1024
+    },
+    "Navbar single row at 1024": true,
+    "No horizontal overflow in header at 1024": true,
+    "Nav links stay on one line at 1024": true,
+    "Header groups do not overlap at 1024": true,
+    "Header actions fit in viewport at 1024": true,
+    "navbar@1440": {
+      "viewport": 1440,
+      "rowHeight": 64,
+      "logo": {
+        "left": 104,
+        "right": 239
+      },
+      "nav": {
+        "left": 474,
+        "right": 782,
+        "height": 38
+      },
+      "actions": {
+        "left": 1018,
+        "right": 1336,
+        "height": 38
+      },
+      "linkRects": [
+        {
+          "text": "Home",
+          "top": 13,
+          "height": 38,
+          "scrollW": 64,
+          "clientW": 64
+        },
+        {
+          "text": "Explore",
+          "top": 13,
+          "height": 38,
+          "scrollW": 74,
+          "clientW": 74
+        },
+        {
+          "text": "Mentors",
+          "top": 13,
+          "height": 38,
+          "scrollW": 79,
+          "clientW": 79
+        },
+        {
+          "text": "My Path",
+          "top": 13,
+          "height": 38,
+          "scrollW": 79,
+          "clientW": 79
+        }
+      ],
+      "docScroll": 1440,
+      "inner": 1440
+    },
+    "Navbar single row at 1440": true,
+    "No horizontal overflow in header at 1440": true,
+    "Nav links stay on one line at 1440": true,
+    "Header groups do not overlap at 1440": true,
+    "Header actions fit in viewport at 1440": true,
+    "Tab reaches clear search button": true,
+    "Tab reaches first search result": true,
+    "Search result shows a visible coral focus outline": true,
+    "searchFocus": {
+      "id": "search-result-search-bio",
+      "outlineStyle": "solid",
+      "outlineWidth": "2px",
+      "outlineColor": "rgb(255, 119, 119)",
+      "outlineOffset": "-2px"
+    },
+    "Skip link becomes visible on first Tab": true,
+    "skipLink": {
+      "text": "Skip to main content",
+      "w": 172,
+      "h": 38
+    },
+    "reducedMotion": {
+      "gridAnimation": 0.00001,
+      "buttonTransition": 0.00001
+    },
+    "Reduced motion disables animations and transitions": true,
+    "No horizontal overflow with 200% text: home@320": true,
+    "No horizontal overflow with 200% text: login@320": true,
+    "No horizontal overflow with 200% text: signup@320": true,
+    "No horizontal overflow with 200% text: experts@320": true,
+    "No horizontal overflow with 200% text: videoDialog@320": true,
+    "No horizontal overflow with 200% text: tree@320": true,
+    "No horizontal overflow with 200% text: summary@320": true,
+    "No horizontal overflow with 200% text: upload@320": true,
+    "No horizontal overflow with 200% text: notFound@320": true,
+    "No horizontal overflow with 200% text: home@390": true,
+    "No horizontal overflow with 200% text: login@390": true,
+    "No horizontal overflow with 200% text: signup@390": true,
+    "No horizontal overflow with 200% text: experts@390": true,
+    "No horizontal overflow with 200% text: videoDialog@390": true,
+    "No horizontal overflow with 200% text: tree@390": true,
+    "No horizontal overflow with 200% text: summary@390": true,
+    "No horizontal overflow with 200% text: upload@390": true,
+    "No horizontal overflow with 200% text: notFound@390": true,
+    "No horizontal overflow with 200% text: home@640": true,
+    "No horizontal overflow with 200% text: login@640": true,
+    "No horizontal overflow with 200% text: signup@640": true,
+    "No horizontal overflow with 200% text: experts@640": true,
+    "No horizontal overflow with 200% text: videoDialog@640": true,
+    "No horizontal overflow with 200% text: tree@640": true,
+    "No horizontal overflow with 200% text: summary@640": true,
+    "No horizontal overflow with 200% text: upload@640": true,
+    "No horizontal overflow with 200% text: notFound@640": true,
+    "No horizontal overflow with 200% text: home@768": true,
+    "No horizontal overflow with 200% text: login@768": true,
+    "No horizontal overflow with 200% text: signup@768": true,
+    "No horizontal overflow with 200% text: experts@768": true,
+    "No horizontal overflow with 200% text: videoDialog@768": true,
+    "No horizontal overflow with 200% text: tree@768": true,
+    "No horizontal overflow with 200% text: summary@768": true,
+    "No horizontal overflow with 200% text: upload@768": true,
+    "No horizontal overflow with 200% text: notFound@768": true,
+    "No horizontal overflow with 200% text: home@1024": true,
+    "No horizontal overflow with 200% text: login@1024": true,
+    "No horizontal overflow with 200% text: signup@1024": true,
+    "No horizontal overflow with 200% text: experts@1024": true,
+    "No horizontal overflow with 200% text: tree@1024": true,
+    "No horizontal overflow with 200% text: summary@1024": true,
+    "No horizontal overflow with 200% text: home@1280": true,
+    "No horizontal overflow with 200% text: login@1280": true,
+    "No horizontal overflow with 200% text: signup@1280": true,
+    "No horizontal overflow with 200% text: experts@1280": true,
+    "No horizontal overflow with 200% text: tree@1280": true,
+    "No horizontal overflow with 200% text: summary@1280": true,
+    "No horizontal overflow with 200% text: home@1440": true,
+    "No horizontal overflow with 200% text: login@1440": true,
+    "No horizontal overflow with 200% text: signup@1440": true,
+    "No horizontal overflow with 200% text: experts@1440": true,
+    "No horizontal overflow with 200% text: tree@1440": true,
+    "No horizontal overflow with 200% text: summary@1440": true,
+    "No horizontal overflow in mobile menu with 200% text: 320": true,
+    "No horizontal overflow in mobile menu with 200% text: 390": true,
+    "CLS stays low on home1440 (0.00581)": true,
+    "No third-party requests during home1440 load": true,
+    "CLS stays low on home390 (0.00184)": true,
+    "No third-party requests during home390 load": true,
+    "CLS stays low on experts1440 (0.00542)": true,
+    "No third-party requests during experts1440 load": true,
+    "CLS stays low on login390 (0.0012)": true,
+    "No third-party requests during login390 load": true
+  },
+  "perf": {
+    "home1440": {
+      "cls": 0.00581,
+      "domContentLoaded": 43,
+      "load": 44,
+      "resourceCount": 4,
+      "fontCount": 2,
+      "fontTransferKB": 1,
+      "hosts": [
+        "127.0.0.1:61726"
+      ]
+    },
+    "home390": {
+      "cls": 0.00184,
+      "domContentLoaded": 34,
+      "load": 34,
+      "resourceCount": 4,
+      "fontCount": 2,
+      "fontTransferKB": 1,
+      "hosts": [
+        "127.0.0.1:61726"
+      ]
+    },
+    "experts1440": {
+      "cls": 0.00542,
+      "domContentLoaded": 34,
+      "load": 36,
+      "resourceCount": 5,
+      "fontCount": 2,
+      "fontTransferKB": 1,
+      "hosts": [
+        "127.0.0.1:61726"
+      ]
+    },
+    "login390": {
+      "cls": 0.0012,
+      "domContentLoaded": 38,
+      "load": 38,
+      "resourceCount": 4,
+      "fontCount": 2,
+      "fontTransferKB": 1,
+      "hosts": [
+        "127.0.0.1:61726"
+      ]
+    }
+  },
+  "auditSummary": {
+    "pagesAudited": 147,
+    "failures": [],
+    "checksPassed": 86,
+    "failedChecks": []
+  }
+}

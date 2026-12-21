@@ -12,18 +12,18 @@ const variants = {
 };
 
 const sizes = {
-  xs: 'h-7 gap-1.5 rounded-md px-2.5 text-[11px]',
-  sm: 'h-8 gap-1.5 rounded-sm px-3 text-xs',
-  pill: 'h-8 gap-1.5 rounded-full px-3 text-xs',
-  md: 'h-10 gap-2 rounded-md px-4 text-sm',
-  lg: 'h-12 gap-2.5 rounded-lg px-6 text-base',
-  icon: 'h-9 w-9 rounded-md',
-  'icon-sm': 'h-8 w-8 rounded-sm',
+  xs: 'min-h-[min(1.75rem,14vw)] gap-1.5 rounded-md px-[min(0.625rem,3.5vw)] py-[min(0.25rem,2.5vw)] text-xs',
+  sm: 'min-h-[min(2rem,15vw)] gap-1.5 rounded-sm px-[min(0.75rem,4vw)] py-[min(0.375rem,2vw)] text-xs',
+  pill: 'min-h-[min(2rem,15vw)] gap-1.5 rounded-full px-[min(0.75rem,4vw)] py-[min(0.375rem,2vw)] text-xs',
+  md: 'min-h-[min(2.5rem,13vw)] gap-2 rounded-md px-[min(1rem,5vw)] py-[min(0.625rem,3.5vw)] text-sm',
+  lg: 'min-h-[min(3rem,15vw)] gap-2.5 rounded-lg px-[min(1.5rem,8vw)] py-[min(0.75rem,4vw)] text-base',
+  icon: 'h-[min(2.25rem,11.25vw)] w-[min(2.25rem,11.25vw)] rounded-md',
+  'icon-sm': 'h-[min(2rem,10vw)] w-[min(2rem,10vw)] rounded-sm',
 };
 
 export function buttonClasses({ variant = 'primary', size = 'md', className = '' } = {}) {
   return [
-    'inline-flex shrink-0 items-center justify-center font-sans font-semibold leading-none transition-all duration-200',
+    'inline-flex shrink-0 items-center justify-center font-sans font-semibold leading-tight transition-all duration-200',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-background',
     'disabled:pointer-events-none disabled:opacity-55',
     variants[variant] ?? variants.primary,

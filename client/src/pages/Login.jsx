@@ -95,7 +95,7 @@ export default function Login() {
             name="password"
             value={form.password}
             onChange={handleChange('password')}
-            placeholder="Enter your password"
+            placeholder="Enter password"
             leadingIcon={Lock}
             autoComplete="current-password"
             disabled={loading}

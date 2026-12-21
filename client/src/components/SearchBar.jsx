@@ -86,8 +86,8 @@ export default function SearchBar({ large = false }) {
           onFocus={() => localQuery.trim().length >= 2 && dispatch(setDropdownOpen(true))}
           placeholder={large ? 'Search a subject, skill or job…' : 'Search...'}
           aria-label="Search career paths"
-          className={`w-full bg-transparent font-medium text-text-primary placeholder:text-text-muted focus:outline-none ${
-            large ? 'py-5 pr-3 text-lg sm:text-xl' : 'py-3 pr-4 text-base'
+          className={`min-w-0 flex-1 bg-transparent font-medium text-text-primary placeholder:text-text-muted focus:outline-none ${
+            large ? 'py-5 pr-3 text-base sm:text-xl' : 'py-3 pr-4 text-base'
           }`}
           id="main-search-input"
           autoComplete="off"

@@ -59,7 +59,7 @@
   grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
   align-items: center;
   gap: clamp(2rem, 5vw, 4.5rem);
-  width: min(76rem, calc(100% - clamp(2rem, 7vw, 5rem)));
+  width: min(76rem, calc(100% - min(clamp(2rem, 7vw, 5rem), 10vw)));
   margin-inline: auto;
 }
 
@@ -74,6 +74,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+  min-height: 1.5rem;
   margin-bottom: 1.5rem;
   border-radius: var(--radius-xs);
   color: var(--color-text-secondary);
@@ -91,7 +92,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.15em;
   line-height: 1.5;
@@ -110,11 +111,12 @@
 .auth-heading h1 {
   margin: 0.7rem 0 0.8rem;
   color: var(--auth-pearl);
-  font-size: clamp(2.3rem, 4.2vw, 3.5rem);
+  font-size: min(clamp(2.3rem, 4.2vw, 3.5rem), 9vw);
   font-weight: 600;
   letter-spacing: -0.055em;
   line-height: 1.02;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .auth-heading h1 .auth-title-accent {
@@ -133,7 +135,7 @@
 
 .auth-card {
   margin-top: 1.6rem;
-  padding: clamp(1.3rem, 2.5vw, 1.85rem);
+  padding: min(clamp(1.3rem, 2.5vw, 1.85rem), 7vw);
   border-color: rgba(255, 196, 196, 0.12);
   border-radius: var(--radius-2xl);
   background: linear-gradient(165deg, rgba(42, 32, 33, 0.9) 0%, rgba(22, 17, 18, 0.94) 100%);
@@ -151,9 +153,9 @@
 }
 
 .auth-card input {
-  height: 3rem;
+  height: min(3rem, 18vw);
   border-color: #3c2d2f;
-  border-radius: 0.7rem;
+  border-radius: min(0.7rem, 4vw);
   background: rgba(16, 13, 14, 0.72);
 }
 
@@ -170,18 +172,18 @@
 }
 
 .password-field__input {
-  padding-right: 3.1rem;
+  padding-right: min(3.1rem, 20vw);
 }
 
 .password-field__toggle {
   position: absolute;
   top: 50%;
-  right: 0.35rem;
+  right: min(0.35rem, 2vw);
   display: grid;
   place-items: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 0.55rem;
+  width: min(2.35rem, 16vw);
+  height: min(2.35rem, 16vw);
+  border-radius: min(0.55rem, 3vw);
   color: var(--color-text-secondary);
   background: transparent;
   transform: translateY(-50%);
@@ -212,7 +214,7 @@
 .role-select__label {
   margin-bottom: 0.55rem;
   color: var(--color-text-secondary);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.16em;
   line-height: 1.4;
@@ -229,11 +231,11 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: min(0.65rem, 3.5vw);
   width: 100%;
-  padding: 0.8rem;
+  padding: min(0.8rem, 4vw);
   border: 1px solid #3c2d2f;
-  border-radius: 0.9rem;
+  border-radius: min(0.9rem, 5vw);
   background: rgba(16, 13, 14, 0.55);
   color: var(--color-text-secondary);
   text-align: left;
@@ -310,7 +312,7 @@
 
 .role-option__hint {
   color: var(--color-text-secondary);
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -328,6 +330,9 @@
 }
 
 .auth-switch a {
+  display: inline-block;
+  margin: -0.2rem -0.25rem;
+  padding: 0.2rem 0.25rem;
   border-radius: var(--radius-xs);
   color: var(--color-coral);
   font-weight: 600;
@@ -438,7 +443,7 @@
 
   .auth-shell {
     grid-template-columns: minmax(0, 1fr);
-    width: min(30rem, calc(100% - 2rem));
+    width: min(30rem, calc(100% - min(2rem, 10vw)));
   }
 
   .auth-column {
@@ -461,7 +466,7 @@
   }
 
   .auth-heading h1 {
-    font-size: clamp(2.05rem, 10.5vw, 2.6rem);
+    font-size: min(clamp(2.05rem, 10.5vw, 2.6rem), 12vw);
   }
 
   .auth-lede {

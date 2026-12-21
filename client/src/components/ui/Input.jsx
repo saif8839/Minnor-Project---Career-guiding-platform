@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 
 const baseControl =
-  'w-full rounded-md border border-border bg-background/60 px-3.5 text-sm text-text-primary transition-colors duration-200 placeholder:text-text-muted hover:border-border-strong focus:border-crimson/70 focus:outline-none focus:ring-2 focus:ring-crimson/25 disabled:cursor-not-allowed disabled:opacity-55';
+  'w-full rounded-md border border-border bg-background/60 px-[min(0.875rem,4.5vw)] text-base text-text-primary transition-colors duration-200 placeholder:text-text-muted hover:border-border-strong focus:border-crimson/70 focus:outline-none focus:ring-2 focus:ring-crimson/25 disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm';
 
 export function Field({ label, htmlFor, hint, error, required, className = '', children }) {
   return (
@@ -45,14 +45,14 @@ export const Input = forwardRef(function Input(
     <div className="relative">
       {LeadingIcon && (
         <LeadingIcon
-          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
+          className="pointer-events-none absolute left-[min(0.875rem,4.5vw)] top-1/2 h-[min(1rem,5vw)] w-[min(1rem,5vw)] -translate-y-1/2 text-text-muted"
           aria-hidden="true"
         />
       )}
       <input
         ref={ref}
         id={id}
-        className={`${baseControl} h-11 ${LeadingIcon ? 'pl-10' : ''} ${className}`}
+        className={`${baseControl} h-11 ${LeadingIcon ? 'pl-[min(2.5rem,17vw)]' : ''} ${className}`}
         {...props}
       />
     </div>

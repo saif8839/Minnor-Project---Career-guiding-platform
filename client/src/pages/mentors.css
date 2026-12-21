@@ -35,7 +35,7 @@
 .mentors-shell {
   position: relative;
   z-index: 1;
-  width: min(75rem, calc(100% - clamp(1.75rem, 6vw, 5rem)));
+  width: min(75rem, calc(100% - min(clamp(1.75rem, 6vw, 5rem), 10vw)));
   margin-inline: auto;
 }
 
@@ -44,7 +44,7 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--mentors-blush);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.5;
@@ -74,11 +74,12 @@
 .mentors-hero h1 {
   margin: 0.85rem 0 0.9rem;
   color: var(--mentors-pearl);
-  font-size: clamp(2.6rem, 5vw, 4.35rem);
+  font-size: min(clamp(2.6rem, 5vw, 4.35rem), 14vw);
   font-weight: 600;
   letter-spacing: -0.06em;
   line-height: 1;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .mentors-title-accent {
@@ -98,7 +99,7 @@
 .access-card {
   position: relative;
   min-width: 0;
-  padding: 1.35rem 1.4rem;
+  padding: min(1.35rem, 6.75vw) min(1.4rem, 7vw);
   overflow: hidden;
   border-color: rgba(255, 196, 196, 0.13);
   border-radius: var(--radius-xl);
@@ -139,7 +140,7 @@
 .access-card__head {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: min(0.7rem, 3.5vw);
   margin-bottom: 0.85rem;
 }
 
@@ -147,8 +148,8 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: min(2.25rem, 12vw);
+  height: min(2.25rem, 12vw);
   border: 1px solid rgba(255, 196, 196, 0.18);
   border-radius: 0.7rem;
   background: rgba(255, 196, 196, 0.07);
@@ -176,7 +177,7 @@
 .access-card h2 {
   margin-bottom: 0.4rem;
   color: var(--mentors-pearl);
-  font-size: 1.28rem;
+  font-size: min(1.28rem, 8vw);
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.2;
@@ -233,7 +234,7 @@
 
 .upload-panel {
   margin-top: 1.5rem;
-  padding: clamp(1.3rem, 2.6vw, 2rem);
+  padding: min(clamp(1.3rem, 2.6vw, 2rem), 7vw);
   border-color: rgba(255, 196, 196, 0.13);
   border-radius: var(--radius-2xl);
   background:
@@ -258,7 +259,7 @@
 .upload-panel__head h2 {
   margin: 0.5rem 0 0.35rem;
   color: var(--mentors-pearl);
-  font-size: clamp(1.45rem, 2.4vw, 1.95rem);
+  font-size: min(clamp(1.45rem, 2.4vw, 1.95rem), 10vw);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1.1;
@@ -327,7 +328,7 @@
 .directory-head h2 {
   margin-top: 0.5rem;
   color: var(--mentors-pearl);
-  font-size: clamp(1.85rem, 3.1vw, 2.6rem);
+  font-size: min(clamp(1.85rem, 3.1vw, 2.6rem), 11vw);
   font-weight: 600;
   letter-spacing: -0.05em;
   line-height: 1.05;
@@ -375,13 +376,13 @@
 .mentor-filter__count {
   display: inline-grid;
   place-items: center;
-  min-width: 1.15rem;
-  height: 1.15rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
   padding-inline: 0.25rem;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--mentors-blush);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1;
 }
@@ -416,7 +417,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 1.3rem;
+  padding: min(1.3rem, 6vw);
   overflow: hidden;
   border-color: rgba(255, 196, 196, 0.11);
   border-radius: var(--radius-xl);
@@ -469,7 +470,7 @@
 .mentor-card__head {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: min(0.85rem, 5vw);
   min-width: 0;
 }
 
@@ -477,8 +478,8 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 3.4rem;
-  height: 3.4rem;
+  width: min(3.4rem, 17vw);
+  height: min(3.4rem, 17vw);
   border: 1px solid rgba(255, 196, 196, 0.3);
   border-radius: 50%;
   background: linear-gradient(145deg, #d45557 0%, #a42a2e 48%, #5e1417 100%);
@@ -487,16 +488,16 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
   color: #fff5f5;
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: min(1.05rem, 6vw);
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1;
 }
 
 .mentor-avatar--sm {
-  width: 2.6rem;
-  height: 2.6rem;
-  font-size: 0.86rem;
+  width: min(2.6rem, 13vw);
+  height: min(2.6rem, 13vw);
+  font-size: min(0.86rem, 5vw);
 }
 
 .mentor-card__identity {
@@ -529,7 +530,7 @@
 .mentor-card__bio {
   margin-top: 0.9rem;
   margin-bottom: 1.15rem;
-  padding-left: 0.85rem;
+  padding-left: min(0.85rem, 5vw);
   border-left: 2px solid rgba(255, 196, 196, 0.2);
   color: #bfb3b5;
   font-size: 0.89rem;
@@ -552,6 +553,7 @@
 .mentor-dialog {
   max-width: 44rem;
   padding: clamp(1.1rem, 2.4vw, 1.6rem);
+  overflow-wrap: anywhere;
   border-color: rgba(255, 196, 196, 0.18);
   border-radius: 1.5rem;
   background:
@@ -568,7 +570,7 @@
   align-items: center;
   gap: 0.4rem;
   color: var(--mentors-blush);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.4;
@@ -581,7 +583,7 @@
 
 .mentor-dialog h2 {
   color: var(--mentors-pearl);
-  font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+  font-size: min(clamp(1.45rem, 2.4vw, 1.85rem), 10vw);
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.15;
@@ -667,10 +669,10 @@
 
 @media (max-width: 30rem) {
   .access-card {
-    padding: 1.2rem;
+    padding: min(1.2rem, 6vw);
   }
 
   .mentor-dialog {
-    padding: 1rem;
+    padding: min(1rem, 5vw);
   }
 }

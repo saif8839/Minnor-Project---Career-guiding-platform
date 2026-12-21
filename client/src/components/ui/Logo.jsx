@@ -16,7 +16,7 @@ export function LogoMark({ className = '', size = 'md' }) {
   return (
     <span
       aria-hidden="true"
-      className={`relative inline-grid shrink-0 place-items-center border border-white/10 bg-[linear-gradient(140deg,#D43D40_0%,#851919_100%)] text-white shadow-crimson ${
+      className={`pf-logo-mark relative inline-grid shrink-0 place-items-center border border-white/10 bg-[linear-gradient(140deg,#D43D40_0%,#851919_100%)] text-white shadow-crimson ${
         markSizes[size] ?? markSizes.md
       } ${className}`}
     >
@@ -46,7 +46,7 @@ export default function Wordmark({ className = '', size = 'md', asLink = false }
     <>
       <LogoMark size={size} />
       <span
-        className={`font-display ${textSize} font-bold tracking-[-0.03em] text-text-primary`}
+        className={`pf-logo-text font-display ${textSize} font-bold tracking-[-0.03em] text-text-primary`}
       >
         Path<span className="text-coral">Finder</span>
       </span>
