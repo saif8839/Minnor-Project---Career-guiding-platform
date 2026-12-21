@@ -1,263 +1,283 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Clock3, GraduationCap, Plus, Send, Upload, X } from 'lucide-react';
-import { fetchExperts, uploadExpert, clearUploadStatus } from '../store/slices/expertSlice';
-import { requestExpert } from '../store/slices/authSlice';
-import { isApprovedExpert, isPendingExpert } from '../utils/expertAccess';
+import {
+  Compass,
+  FlaskConical,
+  GraduationCap,
+  ShieldCheck,
+  Sparkles,
+  TriangleAlert,
+} from 'lucide-react';
+import { clearUploadStatus, fetchExperts } from '../store/slices/expertSlice';
+import { isApprovedExpert } from '../utils/expertAccess';
+import MentorAccess from '../components/MentorAccess';
+import MentorUploadForm from '../components/MentorUploadForm';
 import ExpertCard from '../components/ExpertCard';
 import Alert from '../components/ui/Alert';
-import AmbientGradient from '../components/ui/AmbientGradient';
+import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import { Field, Input } from '../components/ui/Input';
-import { SkeletonCard } from '../components/ui/Skeleton';
-import { EmptyState } from '../components/ui/States';
+import { Skeleton, SkeletonText } from '../components/ui/Skeleton';
+import { EmptyState, ErrorState } from '../components/ui/States';
+import './mentors.css';
 
-const uploadFields = [
-  {
-    id: 'expert-name',
-    key: 'name',
-    label: 'Your Name',
-    placeholder: 'Dr. Priya Sharma',
-    required: true,
-  },
-  {
-    id: 'expert-field',
-    key: 'field',
-    label: 'Field / Specialisation',
-    placeholder: 'Data Science & AI',
-    required: true,
-  },
-  {
-    id: 'expert-video',
-    key: 'videoUrl',
-    label: 'YouTube Video URL',
-    placeholder: 'https://youtube.com/watch?v=...',
-    required: true,
-    full: true,
-  },
-  {
-    id: 'expert-bio',
-    key: 'bio',
-    label: 'Short Bio',
-    placeholder: 'IIT alumna, 10+ years in ML...',
-    full: true,
-  },
-];
+function filterId(name) {
+  return `filter-${name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'field'}`;
+}
+
+function MentorSkeleton() {
+  return (
+    <div className="mentor-card mentor-card--skeleton" aria-hidden="true">
+      <div className="mentor-card__head">
+        <Skeleton className="h-14 w-14 shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <Skeleton className="h-4 w-3/5" />
+          <Skeleton className="h-3 w-2/5" />
+        </div>
+      </div>
+      <Skeleton className="mt-4 h-5 w-36 rounded-full" />
+      <SkeletonText lines={3} className="mt-4" />
+      <Skeleton className="mt-5 h-10 w-full rounded-md" />
+    </div>
+  );
+}
 
 export default function Experts() {
   const dispatch = useDispatch();
-  const { experts, loading, error } = useSelector((s) => s.experts);
-  const { isAuthenticated, user, loading: authLoading, error: authError } = useSelector((s) => s.auth);
+  const { experts, loading, error, uploadStatus } = useSelector((s) => s.experts);
+  const { user } = useSelector((s) => s.auth);
   const approvedExpert = isApprovedExpert(user);
-  const pendingExpert = isPendingExpert(user);
-  const canRequestExpert = isAuthenticated && !approvedExpert && !pendingExpert;
 
-  const [showUpload, setShowUpload] = useState(false);
-  const [form, setForm] = useState({ name: '', field: '', bio: '', videoUrl: '' });
+  // Tied to the signed-in account, so signing out or switching accounts hides any open form.
+  const [uploadOwnerId, setUploadOwnerId] = useState(null);
+  const showForm = approvedExpert && Boolean(user?.id) && uploadOwnerId === user.id;
   const [fieldFilter, setFieldFilter] = useState('all');
 
   useEffect(() => {
     dispatch(fetchExperts());
+    return () => dispatch(clearUploadStatus());
   }, [dispatch]);
 
-  const handleUpload = async (e) => {
-    e.preventDefault();
-    if (!form.name || !form.field || !form.videoUrl) return;
-    const result = await dispatch(uploadExpert(form));
-    if (uploadExpert.fulfilled.match(result)) {
-      setForm({ name: '', field: '', bio: '', videoUrl: '' });
-      setShowUpload(false);
-      dispatch(clearUploadStatus());
-    }
+  const fields = useMemo(() => {
+    const counts = new Map();
+    experts.forEach((expert) => {
+      const field = typeof expert.field === 'string' ? expert.field.trim() : '';
+      if (field) counts.set(field, (counts.get(field) || 0) + 1);
+    });
+    return [
+      { name: 'all', label: 'All fields', count: experts.length, id: 'filter-all' },
+      ...Array.from(counts, ([name, count]) => ({
+        name,
+        label: name,
+        count,
+        id: filterId(name),
+      })),
+    ];
+  }, [experts]);
+
+  const activeFilter = fields.some((field) => field.name === fieldFilter) ? fieldFilter : 'all';
+  const filtered =
+    activeFilter === 'all' ? experts : experts.filter((expert) => expert.field === activeFilter);
+
+  const toggleUpload = () => {
+    dispatch(clearUploadStatus());
+    setUploadOwnerId(showForm ? null : user.id);
   };
 
-  const fields = ['all', ...new Set(experts.map((e) => e.field))];
-  const filtered = fieldFilter === 'all' ? experts : experts.filter((e) => e.field === fieldFilter);
+  const handlePublished = () => {
+    setFieldFilter('all');
+    setUploadOwnerId(null);
+  };
+
+  const countLabel = loading && !experts.length
+    ? 'Loading mentor profiles...'
+    : activeFilter === 'all'
+      ? `${experts.length} ${experts.length === 1 ? 'profile' : 'profiles'} in the directory`
+      : `${filtered.length} of ${experts.length} ${experts.length === 1 ? 'profile' : 'profiles'} in ${activeFilter}`;
 
   return (
-    <div className="grid-bg min-h-screen px-4 pb-16 pt-24 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        {/* Header */}
-        <div className="relative mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <AmbientGradient
-            variant="burgundy"
-            className="-left-24 -top-28 h-64 w-64 opacity-70"
-          />
-          <div className="relative">
-            <p className="text-eyebrow font-semibold uppercase text-coral">Mentors</p>
-            <h1 className="mt-1 font-display text-h1 font-bold text-text-primary">
-              Learn from <span className="text-gradient-crimson">Expert Mentors</span>
+    <div className="mentors-page">
+      <div className="mentors-atmosphere" aria-hidden="true" />
+
+      <div className="mentors-shell">
+        <header className="mentors-hero">
+          <div className="mentors-hero__copy">
+            <p className="mentors-kicker">
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              Mentor directory
+            </p>
+            <h1>
+              Learn from people who have{' '}
+              <span className="mentors-title-accent">walked the path.</span>
             </h1>
-            <p className="mt-2 text-body-sm text-text-secondary">
-              Real professionals sharing guidance on career paths they&apos;ve been through.
+            <p className="mentors-lede">
+              Browse short video perspectives on study routes, career directions and the skills
+              that matter. Filter by field to find guidance closest to your next step.
             </p>
           </div>
-          {approvedExpert && (
-            <Button
-              variant="accent"
-              onClick={() => setShowUpload(!showUpload)}
-              className="relative shrink-0"
-              id="upload-expert-btn"
-            >
-              {showUpload ? (
-                <X className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              )}
-              {showUpload ? 'Cancel' : 'Upload Mentor Video'}
-            </Button>
-          )}
-        </div>
 
-        {/* Pending / request mentor access */}
-        {isAuthenticated && pendingExpert && (
-          <Card variant="glass" className="mb-8 flex items-start gap-3 p-5">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-warning/25 bg-warning/10 text-warning">
-              <Clock3 className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="font-display text-body-sm font-bold text-text-primary">
-                Mentor verification pending
-              </h2>
-              <p className="mt-1 text-body-sm text-text-secondary">
-                Your request is awaiting review. You will be able to upload mentor videos once
-                approved.
-              </p>
-            </div>
-          </Card>
-        )}
+          <MentorAccess showUpload={showForm} onToggleUpload={toggleUpload} />
+        </header>
 
-        {canRequestExpert && (
-          <Card
-            variant="glass"
-            className="mb-8 flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center"
-          >
-            <div>
-              <h2 className="font-display text-body-sm font-bold text-text-primary">
-                Want to mentor students?
-              </h2>
-              <p className="mt-1 text-body-sm text-text-secondary">
-                Request mentor access. Approved mentors can share video guidance.
-              </p>
-              {authError && (
-                <Alert variant="danger" className="mt-3">
-                  {authError}
-                </Alert>
-              )}
-            </div>
-            <Button
-              variant="secondary"
-              onClick={() => dispatch(requestExpert())}
-              disabled={authLoading}
-              className="shrink-0"
-              id="request-expert-btn"
-            >
-              {authLoading ? 'Submitting...' : 'Request mentor access'}
-            </Button>
-          </Card>
-        )}
-
-        {/* Upload form (approved experts only) */}
-        {showUpload && approvedExpert && (
-          <Card variant="glass" className="animate-fade-in-up mb-8 p-6">
-            <h2 className="mb-5 flex items-center gap-2 font-display text-h4 font-bold text-text-primary">
-              <Upload className="h-4 w-4 text-coral" aria-hidden="true" />
-              Upload Mentor Video
-            </h2>
-            <form onSubmit={handleUpload} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {uploadFields.map(({ id, key, label, placeholder, required, full }) => (
-                <Field
-                  key={key}
-                  label={label}
-                  htmlFor={id}
-                  required={required}
-                  className={full ? 'sm:col-span-2' : ''}
-                >
-                  <Input
-                    id={id}
-                    type="text"
-                    value={form[key]}
-                    onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                    placeholder={placeholder}
-                    required={required}
-                  />
-                </Field>
-              ))}
-              <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-end">
-                {error && (
-                  <p className="text-sm text-danger sm:mr-auto" role="alert">
-                    {error}
-                  </p>
-                )}
-                <Button type="submit" loading={loading}>
-                  {!loading && <Send className="h-4 w-4" aria-hidden="true" />}
-                  {loading ? 'Uploading...' : 'Submit'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        )}
-
-        {/* Field filter tabs */}
-        {experts.length > 0 && (
-          <div className="mb-8 flex flex-wrap gap-2 border-b border-border pb-4">
-            {fields.map((f) => (
+        {approvedExpert && uploadStatus === 'success' && (
+          <Alert
+            variant="success"
+            className="upload-success"
+            title="Video published"
+            actions={
               <Button
-                key={f}
-                type="button"
-                size="pill"
-                variant={fieldFilter === f ? 'primary' : 'secondary'}
-                onClick={() => setFieldFilter(f)}
-                className="capitalize"
-                id={`filter-${f.replace(/\s/g, '-').toLowerCase()}`}
+                variant="ghost"
+                size="sm"
+                onClick={() => dispatch(clearUploadStatus())}
+                aria-label="Dismiss upload confirmation"
               >
-                {f}
+                Dismiss
               </Button>
-            ))}
-          </div>
-        )}
-
-        {/* Loading */}
-        {loading && !experts.length && (
-          <div
-            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
-            role="status"
-            aria-label="Loading mentors"
-          >
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
-        )}
-
-        {/* Experts grid */}
-        {filtered.length > 0 && (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((expert, idx) => (
-              <div
-                key={expert._id}
-                className="animate-fade-in-up"
-                style={{ animationDelay: `${idx * 0.06}s` }}
-              >
-                <ExpertCard expert={expert} />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Empty */}
-        {!loading && filtered.length === 0 && (
-          <EmptyState
-            icon={GraduationCap}
-            title="No Mentors Found"
-            description={
-              fieldFilter !== 'all'
-                ? `No experts in "${fieldFilter}" yet.`
-                : 'No experts have been added yet. Be the first!'
             }
+          >
+            Your mentor video now appears at the top of the directory below.
+          </Alert>
+        )}
+
+        {approvedExpert && showForm && (
+          <MentorUploadForm
+            onClose={() => setUploadOwnerId(null)}
+            onPublished={handlePublished}
           />
         )}
+
+        <section className="mentor-directory" aria-labelledby="directory-title">
+          <div className="directory-head">
+            <div>
+              <p className="mentors-kicker">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Explore guidance
+              </p>
+              <h2 id="directory-title">Mentor profiles</h2>
+            </div>
+            <p className="directory-count" role="status" aria-live="polite">
+              {countLabel}
+            </p>
+          </div>
+
+          <div className="mentor-legend" aria-label="How profiles are labelled">
+            <span className="mentor-legend__item">
+              <Badge variant="outline" size="sm" icon={FlaskConical}>
+                Demonstration profile
+              </Badge>
+              <span>Sample content included with PathFinder.</span>
+            </span>
+            <span className="mentor-legend__item">
+              <Badge variant="success" size="sm" icon={ShieldCheck}>
+                Approved mentor upload
+              </Badge>
+              <span>Added through an approved mentor account.</span>
+            </span>
+          </div>
+
+          {experts.length > 0 && (
+            <div className="mentor-filters" role="group" aria-label="Filter mentor profiles by field">
+              {fields.map((field) => {
+                const active = activeFilter === field.name;
+                return (
+                  <Button
+                    key={field.name}
+                    id={field.id}
+                    type="button"
+                    size="pill"
+                    variant={active ? 'primary' : 'secondary'}
+                    className="mentor-filter"
+                    aria-pressed={active}
+                    aria-label={`${field.label}, ${field.count} ${
+                      field.count === 1 ? 'profile' : 'profiles'
+                    }`}
+                    onClick={() => setFieldFilter(field.name)}
+                  >
+                    {field.label}
+                    <span className="mentor-filter__count" aria-hidden="true">
+                      {field.count}
+                    </span>
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+
+          {error && experts.length > 0 && (
+            <Alert
+              variant="warning"
+              className="directory-alert"
+              title="Couldn't refresh mentor profiles"
+              actions={
+                <Button variant="secondary" size="sm" onClick={() => dispatch(fetchExperts())}>
+                  Retry
+                </Button>
+              }
+            >
+              Showing the profiles loaded earlier. {error}
+            </Alert>
+          )}
+
+          {loading && !experts.length && (
+            <div className="mentor-grid" role="status" aria-label="Loading mentors">
+              {[0, 1, 2, 3, 4, 5].map((item) => (
+                <MentorSkeleton key={item} />
+              ))}
+            </div>
+          )}
+
+          {!loading && error && !experts.length && (
+            <ErrorState
+              icon={TriangleAlert}
+              title="Mentor profiles couldn't be loaded"
+              description={error}
+              action={
+                <Button variant="secondary" onClick={() => dispatch(fetchExperts())}>
+                  Retry loading mentors
+                </Button>
+              }
+            />
+          )}
+
+          {!loading && !error && experts.length > 0 && filtered.length === 0 && (
+            <EmptyState
+              icon={GraduationCap}
+              title="No profiles in this field"
+              description={`No mentor profiles are listed under "${activeFilter}" yet.`}
+              action={
+                <Button variant="secondary" onClick={() => setFieldFilter('all')}>
+                  Show all profiles
+                </Button>
+              }
+            />
+          )}
+
+          {!loading && !error && experts.length === 0 && (
+            <EmptyState
+              icon={GraduationCap}
+              title="No mentor profiles yet"
+              description="Approved mentors have not shared any video guidance yet. Check back soon, or request mentor access if you would like to contribute."
+            />
+          )}
+
+          {filtered.length > 0 && !(loading && !experts.length) && !(error && !experts.length) && (
+            <div className="mentor-grid">
+              {filtered.map((expert, index) => (
+                <div key={expert._id} className="mentor-grid__item animate-fade-in-up">
+                  <ExpertCard expert={expert} index={index} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {loading && experts.length > 0 && (
+            <p className="sr-only" role="status">
+              Refreshing mentor profiles...
+            </p>
+          )}
+        </section>
       </div>
     </div>
   );

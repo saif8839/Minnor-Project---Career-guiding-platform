@@ -23,22 +23,32 @@ const expertSlice = createSlice({
   name: 'experts',
   initialState: {
     experts: [],
-    uploadStatus: null,
     loading: false,
     error: null,
+    uploading: false,
+    uploadStatus: null,
+    uploadError: null,
   },
   reducers: {
-    clearUploadStatus: (state) => { state.uploadStatus = null; },
+    clearUploadStatus: (state) => {
+      state.uploadStatus = null;
+      state.uploadError = null;
+    },
     resetExperts: (state) => {
       state.experts = [];
-      state.uploadStatus = null;
       state.loading = false;
       state.error = null;
+      state.uploading = false;
+      state.uploadStatus = null;
+      state.uploadError = null;
     },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchExperts.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(fetchExperts.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
       .addCase(fetchExperts.fulfilled, (state, action) => {
         state.loading = false;
         state.experts = action.payload;
@@ -47,16 +57,20 @@ const expertSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      .addCase(uploadExpert.pending, (state) => { state.loading = true; state.uploadStatus = null; })
+      .addCase(uploadExpert.pending, (state) => {
+        state.uploading = true;
+        state.uploadStatus = null;
+        state.uploadError = null;
+      })
       .addCase(uploadExpert.fulfilled, (state, action) => {
-        state.loading = false;
+        state.uploading = false;
         state.uploadStatus = 'success';
         state.experts.unshift(action.payload);
       })
       .addCase(uploadExpert.rejected, (state, action) => {
-        state.loading = false;
+        state.uploading = false;
         state.uploadStatus = 'error';
-        state.error = action.payload;
+        state.uploadError = action.payload;
       });
   },
 });

@@ -21,11 +21,17 @@ export function Field({ label, htmlFor, hint, error, required, className = '', c
       )}
       {children}
       {error ? (
-        <p className="mt-2 text-xs text-danger" role="alert">
+        <p
+          id={htmlFor ? `${htmlFor}-error` : undefined}
+          className="mt-2 text-xs text-danger"
+          role="alert"
+        >
           {error}
         </p>
       ) : hint ? (
-        <p className="mt-2 text-xs text-text-muted">{hint}</p>
+        <p id={htmlFor ? `${htmlFor}-hint` : undefined} className="mt-2 text-xs text-text-muted">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

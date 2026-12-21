@@ -5,3 +5,7 @@ export function isApprovedExpert(user) {
 export function isPendingExpert(user) {
   return user?.expertStatus === 'pending';
 }
+
+export function isRejectedExpert(user) {
+  return user?.expertStatus === 'rejected';
+}

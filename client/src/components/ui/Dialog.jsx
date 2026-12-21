@@ -13,7 +13,18 @@ const sizes = {
 const focusableSelector =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export default function Dialog({ open, onClose, title, description, children, footer, size = 'md' }) {
+export default function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  eyebrow,
+  leading,
+  children,
+  footer,
+  size = 'md',
+  panelClassName = '',
+}) {
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
@@ -90,20 +101,24 @@ export default function Dialog({ open, onClose, title, description, children, fo
         tabIndex={-1}
         className={`animate-dialog-in relative z-10 max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-2xl border border-border-strong bg-surface-raised p-5 shadow-raised sm:p-6 ${
           sizes[size] ?? sizes.md
-        }`}
+        } ${panelClassName}`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            {title && (
-              <h2 id={titleId} className="font-display text-h3 font-semibold text-text-primary">
-                {title}
-              </h2>
-            )}
-            {description && (
-              <p id={descriptionId} className="mt-1 text-body-sm text-text-secondary">
-                {description}
-              </p>
-            )}
+          <div className="flex min-w-0 items-start gap-3">
+            {leading}
+            <div className="min-w-0">
+              {eyebrow && <div className="mb-1.5">{eyebrow}</div>}
+              {title && (
+                <h2 id={titleId} className="font-display text-h3 font-semibold text-text-primary">
+                  {title}
+                </h2>
+              )}
+              {description && (
+                <p id={descriptionId} className="mt-1 text-body-sm text-text-secondary">
+                  {description}
+                </p>
+              )}
+            </div>
           </div>
           <Button
             variant="ghost"

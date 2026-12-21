@@ -164,7 +164,7 @@ async function seed({ env = process.env, testUri } = {}) {
       name: 'CA Neha Gupta',
       field: 'Finance & Chartered Accountancy',
       bio: 'Cleared CA in first attempt. Helps commerce students navigate the CA journey and finance careers.',
-      videoUrl: 'https://www.youtube.com/embed/qz9bKyou-B4',
+      videoUrl: 'https://www.youtube.com/embed/eyXKvOrDoqw',
       avatar: 'NG',
     },
     {
@@ -178,14 +178,14 @@ async function seed({ env = process.env, testUri } = {}) {
       name: 'Sneha Patel',
       field: 'UI/UX & Graphic Design',
       bio: 'Product designer at Figma. Has helped 500+ students break into design roles at top startups.',
-      videoUrl: 'https://www.youtube.com/embed/wIuVvCuiSkQ',
+      videoUrl: 'https://www.youtube.com/embed/c9Wg6Cb_YlU',
       avatar: 'SP',
     },
     {
       name: 'Prof. Amit Das',
       field: 'Civil Engineering & GATE',
       bio: 'IIT professor and GATE expert. Specialises in infrastructure and government engineering careers.',
-      videoUrl: 'https://www.youtube.com/embed/G9Rlj0Oe_Js',
+      videoUrl: 'https://www.youtube.com/embed/7qfaXbH9_7A',
       avatar: 'AD',
     },
   ];
