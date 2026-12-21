@@ -1,0 +1,29 @@
+.graph-canvas { position: relative; width: 100%; height: clamp(28rem, 65vh, 48rem); min-height: 28rem; overflow: hidden; border: 1px solid #4a383b; border-radius: 1.25rem; background: radial-gradient(ellipse at 42% 42%, #371c20 0%, #1c1717 52%, #100d0e 100%); }
+.graph-canvas .react-flow__node { width: 224px; cursor: pointer; }
+.graph-canvas .react-flow__node:focus-visible { outline: 2px solid #ffb3a9; outline-offset: 4px; border-radius: .85rem; }
+.graph-node { display: flex; flex-direction: column; gap: .45rem; min-height: 118px; padding: .9rem 1rem; border: 1px solid #625054; border-left: 3px solid var(--node-accent, #ff7777); border-radius: .85rem; color: #eeeeee; background: linear-gradient(145deg, #302426, #1c1717); box-shadow: 0 12px 30px #0007; transition: border-color .18s, box-shadow .18s; overflow-wrap: anywhere; }
+.graph-node:hover, .graph-node--selected { border-color: #ff9b90; box-shadow: 0 0 0 1px #ff777755, 0 8px 24px #d43d4030; }
+.graph-node--class { --node-accent: #6ba6ff; }
+.graph-node--stream { --node-accent: #ff7777; }
+.graph-node--subject { --node-accent: #5bd6a2; }
+.graph-node--branch { --node-accent: #f2b84b; }
+.graph-node--job { --node-accent: #e1484b; }
+.graph-node--skill { --node-accent: #bba2ff; }
+.graph-node__category { display: flex; align-items: center; gap: .4rem; color: var(--node-accent); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.graph-node strong { font: 600 1rem/1.25 var(--font-display); }
+.graph-node__description { color: #c8bfc0; font-size: .75rem; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.graph-node .react-flow__handle { width: 8px; height: 8px; background: var(--node-accent); border: 1px solid #1c1717; }
+.graph-canvas .graph-edge--inactive { stroke: #766467; stroke-width: 1.5; }
+.graph-canvas .graph-edge--selected { stroke: url(#graph-path-gradient); stroke-width: 3; filter: drop-shadow(0 0 4px #d43d4066); }
+.graph-controls { position: absolute; z-index: 5; bottom: 1rem; left: 1rem; display: flex; gap: .3rem; padding: .3rem; border: 1px solid #6c5558; border-radius: .8rem; background: #241d1ef0; }
+.graph-controls button { display: grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; border-radius: .5rem; color: #fff5f5; cursor: pointer; }
+.graph-controls button:hover, .graph-controls button:focus-visible { background: #61383c; outline: 2px solid #ff9b90; }
+.graph-controls button:disabled { opacity: .4; cursor: not-allowed; }
+.graph-empty { position: absolute; top: 50%; left: 50%; width: min(90%, 24rem); transform: translate(-50%, -50%); text-align: center; color: #d5c7c8; pointer-events: none; }
+@media (max-width: 48rem) {
+  .graph-canvas { height: clamp(38rem, 76svh, 46rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-node { transition: none; }
+  .graph-canvas *, .graph-canvas *::before, .graph-canvas *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

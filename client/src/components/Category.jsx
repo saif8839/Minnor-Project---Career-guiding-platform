@@ -8,6 +8,7 @@ import {
   Zap,
 } from 'lucide-react';
 import Badge from './ui/Badge';
+import { categoryLabel } from '../utils/categoryLabel';
 
 const CATEGORY_ICONS = {
   class: School,
@@ -44,7 +45,7 @@ export function CategoryBadge({ category, className = '' }) {
   if (!category) return null;
   return (
     <Badge variant={CATEGORY_VARIANTS[category] ?? 'neutral'} className={className}>
-      {category}
+      {categoryLabel(category)}
     </Badge>
   );
 }

@@ -53,6 +53,7 @@ const treeSlice = createSlice({
     rootNode: null,
     selectedPath: [],
     currentChildren: [],
+    graphChildren: {},
     loading: false,
     ...emptyChildrenState,
   },
@@ -61,6 +62,7 @@ const treeSlice = createSlice({
       state.rootNode = action.payload;
       state.selectedPath = [action.payload];
       state.currentChildren = [];
+      state.graphChildren = {};
       state.loading = false;
       Object.assign(state, emptyChildrenState);
     },
@@ -74,10 +76,23 @@ const treeSlice = createSlice({
         state.selectedPath = state.selectedPath.slice(0, idx + 1);
       }
     },
+    chooseGraphNode: (state, action) => {
+      const node = action.payload;
+      const parentIndex = state.selectedPath.findIndex(n => String(n._id) === String(node.parentId));
+      const existingIndex = state.selectedPath.findIndex(n => String(n._id) === String(node._id));
+      if (existingIndex !== -1) state.selectedPath = state.selectedPath.slice(0, existingIndex + 1);
+      else if (parentIndex !== -1) state.selectedPath = [...state.selectedPath.slice(0, parentIndex + 1), node];
+      else if (!state.rootNode) {
+        state.rootNode = node;
+        state.selectedPath = [node];
+        state.graphChildren = {};
+      }
+    },
     resetTree: (state) => {
       state.rootNode = null;
       state.selectedPath = [];
       state.currentChildren = [];
+      state.graphChildren = {};
       state.loading = false;
       Object.assign(state, emptyChildrenState);
     },
@@ -97,6 +112,7 @@ const treeSlice = createSlice({
         if (action.meta.requestId !== state.childrenRequestId) return;
         state.loading = false;
         state.currentChildren = action.payload.children;
+        state.graphChildren[action.payload.nodeId] = action.payload.children;
         state.canGenerate = action.payload.canGenerate;
       })
       .addCase(fetchChildren.rejected, (state, action) => {
@@ -117,6 +133,7 @@ const treeSlice = createSlice({
         state.generationError = null;
         state.error = null;
         state.currentChildren = action.payload.children;
+        state.graphChildren[action.payload.nodeId] = action.payload.children;
         state.canGenerate = false;
       })
       .addCase(generateChildren.rejected, (state, action) => {
@@ -136,5 +153,5 @@ const treeSlice = createSlice({
   },
 });
 
-export const { setRootNode, addToPath, resetTree } = treeSlice.actions;
+export const { setRootNode, addToPath, chooseGraphNode, resetTree } = treeSlice.actions;
 export default treeSlice.reducer;

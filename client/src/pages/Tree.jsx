@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Compass, FileText, Flag, GitBranch, Route, Search, Sparkles } from 'lucide-react';
@@ -14,7 +14,10 @@ import { SkeletonCard } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import './workspace.css';
 
+const CareerGraph = lazy(() => import('../components/graph/CareerGraph'));
+
 export default function Tree() {
+  const [view, setView] = useState('graph');
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const {
@@ -85,7 +88,19 @@ export default function Tree() {
             <SearchBar />
           </div>
         </header>
-        <div className="explorer-layout">
+        <div className="explorer-view-switch" role="group" aria-label="Explorer view">
+          <button type="button" aria-pressed={view === 'graph'} onClick={() => setView('graph')}>Graph</button>
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
+        </div>
+        {view === 'graph' && (
+          <>
+            <p className="graph-instructions">Select a node to explore its stored options. Drag to pan, scroll or pinch to zoom.</p>
+            <Suspense fallback={<p role="status" className="workspace-status">Loading career graph…</p>}>
+              <CareerGraph />
+            </Suspense>
+          </>
+        )}
+        <div className={`explorer-layout ${view === 'graph' ? 'explorer-layout--graph' : ''}`}>
           <Card as="aside" className="path-panel" aria-labelledby="path-title">
             <div className="panel-heading"><Route size={19} /><h2 id="path-title">Selected path</h2></div>
             {selectedPath.length ? (
@@ -100,11 +115,11 @@ export default function Tree() {
               <p>{selectedPath.length ? 'Review the timeline and guidance for these steps.' : 'Choose a starting point to generate a summary.'}</p>
             </div>
           </Card>
-          <section className="option-region" aria-labelledby="options-title">
+          {view === 'list' && <section className="option-region" aria-labelledby="options-title">
             <p className="workspace-kicker"><GitBranch size={15} /> Available options</p>
             <h2 id="options-title">{active ? <>After <span>{active.label}</span></> : 'Choose your starting point'}</h2>
             {options()}
-          </section>
+          </section>}
         </div>
       </div>
     </div>

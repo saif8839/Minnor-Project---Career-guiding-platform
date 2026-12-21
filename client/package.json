@@ -15,6 +15,7 @@
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@reduxjs/toolkit": "^2.11.2",
     "@tailwindcss/vite": "^4.2.4",
+    "@xyflow/react": "^12.12.1",
     "axios": "^1.16.0",
     "lucide-react": "^1.94.0",
     "react": "^19.2.5",
