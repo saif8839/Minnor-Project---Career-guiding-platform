@@ -46,6 +46,9 @@
 }
 .path-steps li:last-child .path-marker { background: var(--workspace-blush); color: var(--color-background); }
 .path-steps strong { display: block; font: 600 1rem/1.4 var(--font-display); }
+.path-step-button { text-align: left; color: var(--color-text-primary); font: 600 1rem/1.4 var(--font-display); cursor: pointer; border-radius: .25rem; }
+.path-step-button:hover { color: var(--color-coral); text-decoration: underline; }
+.path-step-button:focus-visible { outline: 2px solid var(--color-coral); outline-offset: 3px; }
 .path-submit, .report-estimate { padding: min(1.2rem, 6vw) min(1.4rem, 7vw); background: #100d0e55; border-top: 1px solid var(--color-border); }
 .path-submit p { font-size: .83rem; color: var(--color-text-secondary); margin-top: .6rem; }
 .option-region > h2, .report-content h2 {

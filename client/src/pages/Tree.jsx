@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Compass, FileText, Flag, GitBranch, Route, Search, Sparkles } from 'lucide-react';
-import { addToPath, fetchChildren, generateChildren } from '../store/slices/treeSlice';
+import { addToPath, fetchChildren, generateChildren, selectPathStep } from '../store/slices/treeSlice';
+import { validSelectedPath } from '../store/graphPath';
 import { fetchSummary } from '../store/slices/summarySlice';
 import NodeCard from '../components/NodeCard';
 import PathSteps from '../components/PathSteps';
@@ -18,38 +19,43 @@ const CareerGraph = lazy(() => import('../components/graph/CareerGraph'));
 
 export default function Tree() {
   const [view, setView] = useState('graph');
+  const [graphViewport, setGraphViewport] = useState(null);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const {
-    selectedPath, rootNode, currentChildren, loading, error, canGenerate, generating, generationError,
+    selectedPath, rootNode, graphChildren, graphNodes, branches,
   } = useSelector((s) => s.tree);
   const active = selectedPath.at(-1) ?? rootNode;
   const branchId = active?._id ?? 'root';
+  const children = graphChildren[branchId] ?? [];
+  const status = branches[branchId];
+  const path = validSelectedPath(selectedPath, rootNode?._id, graphNodes);
 
   // Returning from a report should resume the last selected branch, not its root.
   useEffect(() => {
-    dispatch(fetchChildren(branchId));
-  }, [branchId, rootNode, dispatch]);
+    if (view === 'list' || branchId === 'root') dispatch(fetchChildren(branchId));
+  }, [branchId, view, dispatch]);
 
   function summarise() {
-    dispatch(fetchSummary({ nodeIds: selectedPath.map(node => node._id), path: selectedPath }));
+    if (!path.length) return;
+    dispatch(fetchSummary({ nodeIds: path.map(node => node._id), path }));
     navigate('/summary');
   }
 
   function options() {
-    if (loading) return (
+    if (status?.loading) return (
       <div role="status">
         <p className="workspace-status">Loading career options…</p>
         <div className="option-grid"><SkeletonCard /><SkeletonCard /></div>
       </div>
     );
-    if (error) return (
-      <ErrorState title="Couldn’t load these options" description={error}
+    if (status?.error) return (
+      <ErrorState title="Couldn’t load these options" description={status.error}
         action={<Button variant="secondary" onClick={() => dispatch(fetchChildren(branchId))}>Retry loading</Button>} />
     );
-    if (currentChildren.length) return (
+    if (children.length) return (
       <div className="option-grid">
-        {currentChildren.map(node => (
+        {children.map(node => (
           <NodeCard key={node._id} node={node} selected={selectedPath.some(step => step._id === node._id)}
             onChoose={option => dispatch(addToPath(option))} />
         ))}
@@ -58,16 +64,16 @@ export default function Tree() {
     if (!active) return (
       <EmptyState icon={Search} title="Find your first step" description="Search for a class, subject, skill or career to begin exploring." />
     );
-    if (canGenerate || generating || generationError) return (
+    if (status?.canGenerate || status?.generating || status?.generationError) return (
       <Card className="workspace-callout">
         <p className="workspace-kicker"><Sparkles size={16} /> Suggested directions</p>
         <h3>No listed options after {active.label}</h3>
         <p>Ask AI to suggest possible next steps, or generate a summary of the path you already have.</p>
-        {generationError && <Alert variant="warning" title="Suggestions unavailable">{generationError}</Alert>}
-        <Button id="generate-children-btn" variant="accent" loading={generating}
+        {status.generationError && <Alert variant="warning" title="Suggestions unavailable">{status.generationError}</Alert>}
+        <Button id="generate-children-btn" variant="accent" loading={status.generating}
           onClick={() => dispatch(generateChildren(active._id))}>
-          {!generating && <Sparkles size={16} />}
-          {generating ? 'Finding suggestions…' : generationError ? 'Retry AI suggestions' : 'Suggest next steps with AI'}
+          {!status.generating && <Sparkles size={16} />}
+          {status.generating ? 'Finding suggestions…' : status.generationError ? 'Retry AI suggestions' : 'Suggest next steps with AI'}
         </Button>
       </Card>
     );
@@ -94,9 +100,12 @@ export default function Tree() {
         </div>
         {view === 'graph' && (
           <>
-            <p className="graph-instructions">Select a node to explore its stored options. Drag to pan, scroll or pinch to zoom.</p>
+            <p className="graph-instructions">Select a node to follow its path; use its arrow to expand options. Drag to pan, scroll or pinch to zoom.</p>
+            {!rootNode && branches.root?.error && <Alert variant="warning" title="Couldn’t load starting points">
+              {branches.root.error} <Button variant="secondary" onClick={() => dispatch(fetchChildren('root'))}>Retry loading</Button>
+            </Alert>}
             <Suspense fallback={<p role="status" className="workspace-status">Loading career graph…</p>}>
-              <CareerGraph />
+              <CareerGraph savedViewport={graphViewport} onSaveViewport={setGraphViewport} />
             </Suspense>
           </>
         )}
@@ -104,12 +113,12 @@ export default function Tree() {
           <Card as="aside" className="path-panel" aria-labelledby="path-title">
             <div className="panel-heading"><Route size={19} /><h2 id="path-title">Selected path</h2></div>
             {selectedPath.length ? (
-              <PathSteps nodes={selectedPath} />
+              <PathSteps nodes={selectedPath} onSelect={id => dispatch(selectPathStep(id))} />
             ) : (
               <p className="path-placeholder">Your steps will appear here as you explore.</p>
             )}
             <div className="path-submit">
-              <Button id="summarise-path-btn" disabled={!selectedPath.length} className="w-full" onClick={summarise}>
+              <Button id="summarise-path-btn" disabled={!path.length} className="w-full" onClick={summarise}>
                 <FileText size={16} /> Generate summary
               </Button>
               <p>{selectedPath.length ? 'Review the timeline and guidance for these steps.' : 'Choose a starting point to generate a summary.'}</p>

@@ -189,14 +189,11 @@ test('tree flow separates stored children from explicit AI generation and retrie
   assert.equal(store.getState().tree.rootNode, null);
 });
 
-test('stale child responses cannot overwrite newer selections or generation results', async () => {
+test('stale child responses cannot overwrite newer selections; generation requires permission', async () => {
   const store = makeStore();
   let releaseOld;
   let oldStartedResolve;
   const oldStarted = new Promise((resolve) => { oldStartedResolve = resolve; });
-  let releaseGenerate;
-  let generateStartedResolve;
-  const generateStarted = new Promise((resolve) => { generateStartedResolve = resolve; });
   axiosInstance.defaults.adapter = (config) => {
     if (config.method === 'get' && config.url === '/nodes/old') {
       oldStartedResolve();
@@ -207,27 +204,19 @@ test('stale child responses cannot overwrite newer selections or generation resu
     if (config.method === 'get' && config.url === '/nodes/new') {
       return Promise.resolve(respond(config, [{ _id: 'new-child', label: 'New Child' }]));
     }
-    if (config.method === 'post' && config.url === '/nodes/old/generate') {
-      generateStartedResolve();
-      return new Promise((resolve) => {
-        releaseGenerate = () => resolve(respond(config, [{ _id: 'late-ai', label: 'Late AI' }]));
-      });
-    }
     throw new Error(`Unexpected request: ${config.url}`);
   };
 
   const oldRequest = store.dispatch(fetchChildren('old'));
   await oldStarted;
-  const oldGenerate = store.dispatch(generateChildren('old'));
-  await generateStarted;
+  const skipped = await store.dispatch(generateChildren('old'));
+  assert.equal(skipped.meta.condition, true);
   await store.dispatch(fetchChildren('new'));
   assert.deepEqual(store.getState().tree.currentChildren, [{ _id: 'new-child', label: 'New Child' }]);
   assert.equal(store.getState().tree.generating, false);
 
   releaseOld();
   await oldRequest;
-  releaseGenerate();
-  await oldGenerate;
   const tree = store.getState().tree;
   assert.deepEqual(tree.currentChildren, [{ _id: 'new-child', label: 'New Child' }]);
   assert.equal(tree.loading, false);

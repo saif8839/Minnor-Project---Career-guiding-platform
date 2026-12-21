@@ -33,6 +33,10 @@ test('handles separate roots and cycles without inventing edges', () => {
   assert.equal(graph.nodes.length, 2);
   assert.equal(graph.edges.length, 0);
   assert.notEqual(graph.nodes[0].position.y, graph.nodes[1].position.y);
+  const cyclic = { ...root, parentId: 'c' };
+  const cycleGraph = layoutGraph(projectGraph(cyclic, { r: [{ ...leaf, parentId: 'r' }], c: [cyclic] }));
+  assert.equal(cycleGraph.nodes.length, 2);
+  assert.deepEqual(cycleGraph.edges.map(edge => [edge.source, edge.target]), [['r', 'c']]);
 });
 
 test('keeps all six stored categories distinct while presenting branch as Degree', () => {

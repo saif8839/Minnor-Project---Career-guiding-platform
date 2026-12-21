@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { chooseGraphNode } from '../../store/slices/treeSlice';
+import { chooseGraphNode, fetchChildren, generateChildren, toggleBranch } from '../../store/slices/treeSlice';
 import CareerNode from './CareerNode';
 import PathwayEdge from './PathwayEdge';
 import GraphControls from './GraphControls';
-import { layoutGraph, projectGraph } from './graphLayout';
+import { layoutGraph, projectGraph, visibleGraph } from './graphLayout';
 import { selectedCenter, startingViewport } from './graphViewport';
 import './graph.css';
 
@@ -15,18 +15,39 @@ const nodeTypes = Object.fromEntries(
 );
 const edgeTypes = { pathway: PathwayEdge };
 
-function GraphView() {
+function GraphView({ savedViewport, onSaveViewport }) {
   const dispatch = useDispatch();
-  const { rootNode, selectedPath, graphChildren } = useSelector(s => s.tree);
+  const { rootNode, selectedPath, graphChildren, graphNodes, graphChildIds, expanded, branches } = useSelector(s => s.tree);
+  const expand = useCallback(id => {
+    if (!expanded[id]) {
+      dispatch(toggleBranch(id));
+      dispatch(fetchChildren(id));
+    } else dispatch(toggleBranch(id));
+  }, [dispatch, expanded]);
+  const retry = useCallback(id => dispatch(fetchChildren(id)), [dispatch]);
+  const generate = useCallback(id => dispatch(generateChildren(id)), [dispatch]);
   const { nodes: layoutNodes, edges } = useMemo(
-    () => layoutGraph(projectGraph(rootNode ?? graphChildren.root ?? [], graphChildren, selectedPath)),
-    [rootNode, graphChildren, selectedPath],
+    () => {
+      const { roots, children } = visibleGraph(rootNode, graphNodes, graphChildIds, expanded);
+      return layoutGraph(projectGraph(roots, children, selectedPath));
+    },
+    [rootNode, graphNodes, graphChildIds, expanded, selectedPath],
   );
   const [measurements, setMeasurements] = useState({});
   const nodes = useMemo(() => layoutNodes.map(node => ({
     ...node,
     measured: measurements[node.id],
-  })), [layoutNodes, measurements]);
+    data: {
+      ...node.data,
+      expanded: !!expanded[node.id],
+      status: branches[node.id],
+      loaded: Object.hasOwn(graphChildren, node.id),
+      childCount: graphChildIds[node.id]?.length ?? 0,
+      onExpand: expand,
+      onRetry: retry,
+      onGenerate: generate,
+    },
+  })), [layoutNodes, measurements, expanded, branches, graphChildren, graphChildIds, expand, retry, generate]);
   const onNodesChange = useCallback(changes => {
     const dimensions = changes.filter(change => change.type === 'dimensions' && change.dimensions);
     if (!dimensions.length) return;
@@ -45,10 +66,10 @@ function GraphView() {
   const flow = useReactFlow();
   const canvasRef = useRef(null);
   const initialized = useNodesInitialized();
-  const positionedFor = useRef(null);
   const rootId = rootNode?._id ?? 'root';
   const activeId = selectedPath.at(-1)?._id ?? null;
-  const positionKey = `${rootId}:${activeId ?? 'none'}`;
+  const positionKey = `${rootId}:${activeId ?? 'none'}:${activeId && expanded[activeId] && graphChildIds[activeId]?.length ? 'open' : 'closed'}`;
+  const positionedFor = useRef(savedViewport?.rootId === rootId ? savedViewport.positionKey : null);
   useEffect(() => {
     if (!initialized || !nodes.length || positionedFor.current === positionKey) return;
     const measured = flow.getNodes();
@@ -60,12 +81,11 @@ function GraphView() {
       if (!viewport) return;
       flow.setViewport(viewport, { duration: 0 });
     } else {
-      // Wait for the selected branch's stored children before moving the camera.
-      // Only selections (not graph renders or viewport changes) trigger this.
-      if (!Object.hasOwn(graphChildren, activeId)) return;
       const node = measured.find(n => n.id === String(activeId));
       if (!node) return;
-      const children = measured.filter(n => String(n.data.node.parentId) === String(activeId));
+      const children = expanded[activeId]
+        ? measured.filter(n => String(n.data.node.parentId) === String(activeId))
+        : [];
       const center = selectedCenter(node, children, width, flow.getZoom());
       flow.setCenter(center.x, center.y, {
         zoom: flow.getZoom(),
@@ -73,7 +93,7 @@ function GraphView() {
       });
     }
     positionedFor.current = positionKey;
-  }, [initialized, nodes, positionKey, activeId, graphChildren, flow]);
+  }, [initialized, nodes, positionKey, activeId, expanded, flow]);
   return (
     <div ref={canvasRef} className="graph-canvas" role="region" aria-label="Career pathway graph">
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
@@ -83,6 +103,8 @@ function GraphView() {
         </linearGradient></defs>
       </svg>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+        defaultViewport={savedViewport?.rootId === rootId ? savedViewport.viewport : undefined}
+        onMoveEnd={(_, viewport) => onSaveViewport({ rootId, positionKey, viewport })}
         onNodesChange={onNodesChange}
         onNodeClick={(_, flowNode) => dispatch(chooseGraphNode(flowNode.data.node))}
         nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
@@ -98,6 +120,6 @@ function GraphView() {
   );
 }
 
-export default function CareerGraph() {
-  return <ReactFlowProvider><GraphView /></ReactFlowProvider>;
+export default function CareerGraph({ savedViewport, onSaveViewport }) {
+  return <ReactFlowProvider><GraphView savedViewport={savedViewport} onSaveViewport={onSaveViewport} /></ReactFlowProvider>;
 }

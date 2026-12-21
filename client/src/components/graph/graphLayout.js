@@ -3,21 +3,36 @@ import { categoryLabel } from '../../utils/categoryLabel.js';
 export const NODE_WIDTH = 224;
 export const NODE_HEIGHT = 118;
 const COLUMN_GAP = 106;
-const ROW_GAP = 40;
+const ROW_GAP = 48;
+
+export function visibleGraph(rootNode, graphNodes, graphChildIds, expanded) {
+  const roots = rootNode
+    ? [graphNodes[String(rootNode._id)] ?? rootNode]
+    : (graphChildIds.root ?? []).map(id => graphNodes[id]).filter(Boolean);
+  const children = {};
+  for (const id of Object.keys(expanded)) {
+    if (expanded[id]) children[id] = (graphChildIds[id] ?? []).map(childId => graphNodes[childId]).filter(Boolean);
+  }
+  return { roots, children };
+}
 
 // Only project records returned by the API; never infer an edge from category or order.
 export function projectGraph(root, childrenByParent = {}, selectedPath = []) {
   const roots = Array.isArray(root) ? root : root ? [root] : [];
   const records = new Map();
+  const linked = new Set();
   const visit = (node, ancestors = new Set()) => {
-    if (!node?._id || records.has(String(node._id)) || ancestors.has(String(node._id))) return;
+    if (!node?._id || records.has(String(node._id)) || ancestors.has(String(node._id))) return false;
     const id = String(node._id);
     records.set(id, node);
     const next = new Set(ancestors);
     next.add(id);
     for (const child of childrenByParent[id] ?? []) {
-      if (String(child.parentId) === id) visit(child, next);
+      if (String(child.parentId) === id && visit(child, next)) {
+        linked.add(`${id}:${child._id}`);
+      }
     }
+    return true;
   };
   roots.forEach(node => visit(node));
 
@@ -33,7 +48,7 @@ export function projectGraph(root, childrenByParent = {}, selectedPath = []) {
     }
   });
   const nodes = [...records.values()];
-  const edges = nodes.filter(n => n.parentId != null && String(n.parentId) !== String(n._id) && records.has(String(n.parentId)))
+  const edges = nodes.filter(n => linked.has(`${n.parentId}:${n._id}`))
     .map(n => ({
       id: `${n.parentId}:${n._id}`,
       source: String(n.parentId),

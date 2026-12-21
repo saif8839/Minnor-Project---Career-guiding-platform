@@ -11,6 +11,19 @@
 .graph-node--skill { --node-accent: #bba2ff; }
 .graph-node__category { display: flex; align-items: center; gap: .4rem; color: var(--node-accent); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .graph-node strong { font: 600 1rem/1.25 var(--font-display); }
+.graph-node__top { display: flex; align-items: center; justify-content: space-between; gap: .3rem; min-height: 1.75rem; }
+.graph-node__top .graph-node__category { min-width: 0; }
+.graph-node__toggle { flex: none; display: grid; place-items: center; width: 1.85rem; height: 1.85rem; border: 1px solid #765b5e; border-radius: .45rem; color: #ffe0dc; background: #382527; cursor: pointer; }
+.graph-node__toggle:hover, .graph-node__suggest:hover { border-color: #ff9b90; background: #593036; }
+.graph-node__toggle:focus-visible, .graph-node__suggest:focus-visible { outline: 2px solid #ffb3a9; outline-offset: 2px; }
+.graph-node__toggle:disabled, .graph-node__suggest:disabled { opacity: .7; cursor: wait; }
+.graph-node__state { color: #d7c3c2; font-size: .69rem; font-weight: 600; line-height: 1.2; }
+.graph-node__state--error { color: #ff9b90; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-node__suggest { display: inline-flex; align-self: start; align-items: center; gap: .3rem; padding: .25rem .4rem; border: 1px solid #765b5e; border-radius: .4rem; color: #ffb3a9; background: #382527; font-size: .69rem; font-weight: 600; cursor: pointer; }
+.graph-node--error { border-color: #ff9b90; }
+.graph-node--terminal { border-left-color: #766467; }
+.graph-node__spinner { animation: graph-spin .8s linear infinite; }
+@keyframes graph-spin { to { transform: rotate(360deg); } }
 .graph-node__description { color: #c8bfc0; font-size: .75rem; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .graph-node .react-flow__handle { width: 8px; height: 8px; background: var(--node-accent); border: 1px solid #1c1717; }
 .graph-canvas .graph-edge--inactive { stroke: #766467; stroke-width: 1.5; }
