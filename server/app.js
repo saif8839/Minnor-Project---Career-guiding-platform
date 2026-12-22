@@ -46,7 +46,9 @@ function createApp(env = process.env) {
   app.use('/api', express.json({ limit: '16kb' }));
   app.use('/api', (req, res, next) => {
     const search = /^\/search\/?$/i.test(req.path);
-    if (Object.keys(req.query).some(key => !search || key !== 'q')) {
+    const explore = /^\/explore\/?$/i.test(req.path);
+    const allowed = search ? ['q'] : explore ? ['category', 'interest', 'page', 'limit'] : [];
+    if (Object.keys(req.query).some(key => !allowed.includes(key))) {
       throw new ValidationError('Unexpected query parameter.');
     }
     if (req.method === 'POST' && req.headers['content-length'] !== '0' && req.is('application/json') === false) {
@@ -60,6 +62,7 @@ function createApp(env = process.env) {
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/nodes', require('./routes/nodes'));
   app.use('/api/skills', require('./routes/skills'));
+  app.use('/api/explore', require('./routes/explore'));
   app.use('/api/search', require('./routes/search'));
   app.use('/api/experts', require('./routes/experts'));
   app.use('/api/summary', require('./routes/summary'));

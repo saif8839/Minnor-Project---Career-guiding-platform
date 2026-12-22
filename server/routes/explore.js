@@ -1,0 +1,136 @@
+const router = require('express').Router();
+const Node = require('../models/Node');
+const { escapeRegex } = require('../utils/searchQuery');
+const { ValidationError } = require('../utils/validation');
+
+const DEFAULT_LIMIT = 8;
+const MAX_LIMIT = 20;
+const MAX_PAGE = 100;
+
+const STARTING_CATEGORIES = {
+  education: { label: 'Education', filter: { parentId: null } },
+  degrees: { label: 'Degrees', filter: { category: 'branch' } },
+  subjects: { label: 'Subjects', filter: { category: 'subject' } },
+  skills: { label: 'Skills', filter: { category: 'skill' } },
+  careers: { label: 'Careers', filter: { category: 'job' } },
+};
+
+const INTERESTS = {
+  technology: {
+    label: 'Technology & Computers',
+    terms: ['technology', 'computer', 'software', 'programming', 'data', 'web', 'digital', 'cyber', 'AI', 'machine learning', 'developer', 'cloud', 'network'],
+  },
+  engineering: {
+    label: 'Engineering',
+    terms: ['engineering', 'mechanical', 'civil', 'electrical', 'electronics', 'aerospace', 'automobile', 'robotics', 'structural', 'manufacturing'],
+  },
+  healthcare: {
+    label: 'Healthcare & Medicine',
+    terms: ['health', 'medical', 'medicine', 'doctor', 'nurse', 'surgery', 'dental', 'pharmacy', 'physiotherapy', 'biology', 'clinical'],
+  },
+  business: {
+    label: 'Business & Finance',
+    terms: ['business', 'finance', 'commerce', 'accounting', 'economics', 'marketing', 'management', 'entrepreneur', 'banking', 'investment', 'tax'],
+  },
+  creative: {
+    label: 'Creative Arts & Design',
+    terms: ['art', 'design', 'creative', 'drawing', 'animation', 'fashion', 'photography', 'architecture', 'graphic', 'UI', 'UX'],
+  },
+  law: {
+    label: 'Law & Public Services',
+    terms: ['law', 'legal', 'lawyer', 'justice', 'civil services', 'government', 'policy', 'administration', 'defence', 'police', 'public'],
+  },
+  education: {
+    label: 'Education & Research',
+    terms: ['education', 'teaching', 'teacher', 'research', 'professor', 'academic', 'science', 'training', 'curriculum'],
+  },
+  agriculture: {
+    label: 'Agriculture & Environment',
+    terms: ['agriculture', 'environment', 'farming', 'crop', 'soil', 'horticulture', 'forestry', 'sustainability', 'climate', 'ecology'],
+  },
+  media: {
+    label: 'Media & Entertainment',
+    terms: ['media', 'film', 'entertainment', 'journalism', 'animation', 'gaming', 'content', 'broadcast', 'video', 'music'],
+  },
+  sports: {
+    label: 'Sports & Fitness',
+    terms: ['sports', 'fitness', 'physical', 'athletics', 'coach', 'gym', 'recreation'],
+  },
+  trades: {
+    label: 'Trades & Vocational Careers',
+    terms: ['trade', 'vocational', 'technician', 'electrician', 'plumber', 'carpenter', 'welding', 'mechanic', 'diploma', 'ITI'],
+  },
+};
+
+function positiveInteger(value, name, { fallback, min, max }) {
+  if (value === undefined) return fallback;
+  if (!/^\d+$/.test(String(value))) throw new ValidationError(`Invalid ${name}.`, 'INVALID_PAGINATION');
+  const number = Number(value);
+  if (number < min || number > max) throw new ValidationError(`Invalid ${name}.`, 'INVALID_PAGINATION');
+  return number;
+}
+
+router.get('/interests', (req, res) => {
+  res.json(Object.entries(INTERESTS).map(([id, interest]) => ({ id, label: interest.label })));
+});
+
+// Stored starting points only. AI suggestions use the separate explicit search action.
+router.get('/', async (req, res) => {
+  const { category, interest } = req.query;
+  if (category !== undefined && interest !== undefined) {
+    throw new ValidationError('Choose either a category or an interest.', 'INVALID_DISCOVERY_FILTER');
+  }
+  if (interest !== undefined && !Object.hasOwn(INTERESTS, interest)) {
+    throw new ValidationError('Unknown interest area.', 'INVALID_INTEREST');
+  }
+  const categoryId = interest === undefined ? (category ?? 'education') : null;
+  if (categoryId !== null && !Object.hasOwn(STARTING_CATEGORIES, categoryId)) {
+    throw new ValidationError('Unknown starting category.', 'INVALID_CATEGORY');
+  }
+  const page = positiveInteger(req.query.page, 'page', { fallback: 1, min: 1, max: MAX_PAGE });
+  const limit = positiveInteger(req.query.limit, 'limit', { fallback: DEFAULT_LIMIT, min: 1, max: MAX_LIMIT });
+
+  let filter;
+  if (interest !== undefined) {
+    const terms = INTERESTS[interest].terms;
+    const pattern = new RegExp(terms.map(escapeRegex).join('|'), 'i');
+    filter = {
+      origin: { $ne: 'search' },
+      $or: [{ label: pattern }, { tags: pattern }, { description: pattern }, { category: pattern }],
+    };
+  } else {
+    filter = { origin: { $ne: 'search' }, ...STARTING_CATEGORIES[categoryId].filter };
+  }
+
+  const total = await Node.countDocuments(filter);
+  const rows = await Node.find(filter)
+    .sort({ label: 1, _id: 1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .select('label description icon category tags parentId')
+    .lean();
+  const parentIds = [...new Set(rows.map(row => row.parentId).filter(Boolean).map(String))];
+  const parents = parentIds.length
+    ? await Node.find({ _id: { $in: parentIds } }).select('label category').lean()
+    : [];
+  const parentById = new Map(parents.map(parent => [String(parent._id), parent]));
+  const items = rows.map(row => ({
+    ...row,
+    parent: row.parentId ? parentById.get(String(row.parentId)) ?? null : null,
+  }));
+
+  res.json({
+    category: categoryId,
+    categoryLabel: categoryId === null ? null : STARTING_CATEGORIES[categoryId].label,
+    interest: interest === undefined ? null : { id: interest, label: INTERESTS[interest].label },
+    page,
+    limit,
+    total,
+    hasMore: page * limit < total,
+    items,
+  });
+});
+
+module.exports = router;
+module.exports.STARTING_CATEGORIES = STARTING_CATEGORIES;
+module.exports.INTERESTS = INTERESTS;

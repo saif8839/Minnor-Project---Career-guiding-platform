@@ -11,6 +11,7 @@ import PathPanel from '../components/PathPanel';
 import NodeDetailPanel from '../components/NodeDetailPanel';
 import SearchBar from '../components/SearchBar';
 import SkillDiscoveryPanel from '../components/SkillDiscoveryPanel';
+import StartingPointDiscovery from '../components/StartingPointDiscovery';
 import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
@@ -207,6 +208,7 @@ export default function Tree() {
           <button type="button" aria-pressed={view === 'graph'} onClick={() => setView('graph')}>Graph</button>
           <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
         </div>
+        <StartingPointDiscovery />
         {(pathIssue || restore.error) && (
           <Alert variant="warning" className="mb-4"
             title={pathIssue ? 'This shared path is invalid' : 'The shared path could not be loaded'}

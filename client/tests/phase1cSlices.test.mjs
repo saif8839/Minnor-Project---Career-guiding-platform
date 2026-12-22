@@ -121,6 +121,9 @@ test('search uses stored GET by default and explicit POST generation retains res
   assert.equal(search.errorCode, null);
   assert.equal(search.dropdownOpen, true);
 
+  await store.dispatch(searchNodes({ query: 'react', generate: true, supplement: true }));
+  assert.deepEqual(calls.at(-1).body, { q: 'react', supplement: true });
+
   store.dispatch(setQuery('next'));
   search = store.getState().search;
   assert.deepEqual(search.results, []);

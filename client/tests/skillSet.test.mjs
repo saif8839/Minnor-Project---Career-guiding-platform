@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { configureStore } from '@reduxjs/toolkit';
 import axiosInstance from '../src/api/axios.js';
+import treeReducer, { resetTree, setRootNode } from '../src/store/slices/treeSlice.js';
 import skillSetReducer, {
   clearSkills, discoverSkillCareers, findStoredMatches, MAX_SELECTED_SKILLS,
   removeSkill, toggleSkill,
@@ -31,6 +32,14 @@ test('selected skills are a separate collection, deduplicated by ID and capped',
   assert.equal(store.getState().skillSet.selected.length, MAX_SELECTED_SKILLS - 1);
   store.dispatch(clearSkills());
   assert.deepEqual(store.getState().skillSet.selected, []);
+});
+
+test('skill selection survives changing or resetting the career path', () => {
+  const store = configureStore({ reducer: { skillSet: skillSetReducer, tree: treeReducer } });
+  store.dispatch(toggleSkill(skill('a', 'Communication')));
+  store.dispatch(setRootNode({ _id: 'root', label: 'Root' }));
+  store.dispatch(resetTree());
+  assert.deepEqual(store.getState().skillSet.selected.map(item => item._id), ['a']);
 });
 
 test('selecting skills never starts stored matching or AI discovery', async () => {

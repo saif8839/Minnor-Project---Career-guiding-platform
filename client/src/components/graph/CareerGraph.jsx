@@ -74,6 +74,7 @@ function GraphView({ savedViewport, onSaveViewport }) {
   const canvasRef = useRef(null);
   const exitButtonRef = useRef(null);
   const returnFocusRef = useRef(null);
+  const scrollPositionRef = useRef(null);
   const nativeFullscreen = useRef(false);
   const wasMaximized = useRef(false);
   const [maximized, setMaximized] = useState(false);
@@ -98,6 +99,7 @@ function GraphView({ savedViewport, onSaveViewport }) {
     if (!canvas) return;
     const active = document.activeElement;
     returnFocusRef.current = active instanceof HTMLElement ? active : null;
+    scrollPositionRef.current = { x: window.scrollX, y: window.scrollY };
     setLockedHeight(canvas.getBoundingClientRect().height);
     nativeFullscreen.current = false;
     setMaximized(true);
@@ -175,10 +177,19 @@ function GraphView({ savedViewport, onSaveViewport }) {
       wasMaximized.current = false;
       const previous = returnFocusRef.current;
       returnFocusRef.current = null;
+      const saved = scrollPositionRef.current;
+      scrollPositionRef.current = null;
+      let timer;
       const frame = window.requestAnimationFrame(() => {
-        if (previous?.isConnected) previous.focus();
+        if (previous?.isConnected) previous.focus({ preventScroll: true });
+        // Chrome may adjust scroll after the focus change; restore the exact
+        // pre-fullscreen position on the next task.
+        if (saved) timer = window.setTimeout(() => window.scrollTo(saved.x, saved.y), 50);
       });
-      return () => window.cancelAnimationFrame(frame);
+      return () => {
+        window.cancelAnimationFrame(frame);
+        if (timer) window.clearTimeout(timer);
+      };
     }
     return undefined;
   }, [maximized]);

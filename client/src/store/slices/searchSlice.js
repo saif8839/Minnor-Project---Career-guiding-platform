@@ -1,10 +1,10 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axiosInstance from '../../api/axios.js';
 
-export const searchNodes = createAsyncThunk('search/searchNodes', async ({ query, generate = false }, { rejectWithValue }) => {
+export const searchNodes = createAsyncThunk('search/searchNodes', async ({ query, generate = false, supplement = false }, { rejectWithValue }) => {
   try {
     const { data } = generate
-      ? await axiosInstance.post('/search/generate', { q: query })
+      ? await axiosInstance.post('/search/generate', { q: query, ...(supplement && { supplement: true }) })
       : await axiosInstance.get(`/search?q=${encodeURIComponent(query)}`);
     return { results: data, generate };
   } catch (err) {

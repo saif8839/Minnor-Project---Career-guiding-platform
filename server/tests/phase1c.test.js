@@ -189,6 +189,34 @@ test('explicit AI search validates, deduplicates, isolates root results, stays e
   assert.equal(childCalls, 1);
 });
 
+test('supplemental AI search generates when stored matches exist and reuses its cache', async (t) => {
+  const call = await api(t);
+  for (const label of ['Supplement Alpha', 'Supplement Beta', 'Supplement Gamma']) await node(label, 'job');
+  searchImpl = async (query) => {
+    assert.equal(query, 'Supplement');
+    return [suggestion('Supplement AI Career', 'job')];
+  };
+  let response = await call('/search/generate', { body: { q: 'Supplement' } });
+  assert.equal(response.status, 200);
+  assert.equal(searchCalls, 0);
+  assert.equal(response.body.some(n => n.label === 'Supplement AI Career'), false);
+
+  response = await call('/search/generate', { body: { q: 'Supplement', supplement: true } });
+  assert.equal(response.status, 200);
+  assert.equal(searchCalls, 1);
+  const generated = response.body.find(n => n.label === 'Supplement AI Career');
+  assert.equal(generated.origin, 'search');
+  assert.equal(response.body.some(n => n.label === 'Supplement Alpha'), true);
+
+  // The same query reuses the generation cache instead of calling the provider again.
+  response = await call('/search/generate', { body: { q: 'Supplement', supplement: true } });
+  assert.equal(response.status, 200);
+  assert.equal(searchCalls, 1);
+
+  response = await call('/search/generate', { body: { q: 'Supplement', supplement: 'yes' } });
+  assert.equal(response.status, 400);
+});
+
 test('concurrent identical explicit searches share one provider call', async (t) => {
   const call = await api(t);
   let release;
