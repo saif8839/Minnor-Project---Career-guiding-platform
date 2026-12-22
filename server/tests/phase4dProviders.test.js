@@ -292,7 +292,12 @@ test('invalid Groq responses are rejected as AI_INVALID_RESPONSE without retryin
   for (const reply of invalidCases) {
     fetchCalls = [];
     groqHandler = reply;
-    await assert.rejects(ai.generateSearchNodes('design'), { code: 'AI_INVALID_RESPONSE' });
+    await assert.rejects(ai.generateSearchNodes('design'), error => {
+      assert.equal(error.code, 'AI_INVALID_RESPONSE');
+      assert.ok(error.diagnostics?.stage);
+      assert.equal(JSON.stringify(error.diagnostics).includes('not json'), false);
+      return true;
+    });
     assert.equal(fetchCalls.length, 1);
   }
 

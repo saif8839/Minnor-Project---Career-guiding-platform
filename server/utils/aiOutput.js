@@ -105,6 +105,27 @@ function legacyReport(value) {
   };
 }
 
+function withPath(path, work) {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof AIRequestError && error.code === 'AI_INVALID_RESPONSE' && !error.diagnostics) {
+      error.diagnostics = {
+        stage: 'validation',
+        path,
+        reason: 'type, length, required value or item count',
+      };
+    }
+    throw error;
+  }
+}
+
+function invalid(path, reason) {
+  const error = new AIRequestError('AI_INVALID_RESPONSE');
+  error.diagnostics = { stage: 'validation', path, reason };
+  throw error;
+}
+
 function validateReport(value) {
   // Reports cached before the three-section redesign are normalized into the
   // new shape instead of being trusted or crashing the route.
@@ -120,39 +141,67 @@ function validateReport(value) {
     ('advice' in value || 'outcomes' in value)) {
     return legacyReport(value);
   }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new AIRequestError('AI_INVALID_RESPONSE');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('report', 'not an object');
   const skills = value.essentialSkills;
   const roadmap = value.roadmap;
   const summary = value.careerSummary;
-  if (!skills || typeof skills !== 'object' || Array.isArray(skills)) throw new AIRequestError('AI_INVALID_RESPONSE');
-  if (!Array.isArray(roadmap) || roadmap.length < 1 || roadmap.length > 8) throw new AIRequestError('AI_INVALID_RESPONSE');
-  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new AIRequestError('AI_INVALID_RESPONSE');
+  if (!skills || typeof skills !== 'object' || Array.isArray(skills)) invalid('essentialSkills', 'missing or not an object');
+  if (!Array.isArray(roadmap) || roadmap.length < 1 || roadmap.length > 8) invalid('roadmap', 'expected 1 to 8 items');
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) invalid('careerSummary', 'missing or not an object');
   return {
     essentialSkills: {
-      technicalSkills: reportList(skills.technicalSkills, { min: 1, length: 300 }),
-      transferableSkills: reportList(skills.transferableSkills, { min: 1, length: 300 }),
-      learningPriorities: reportList(skills.learningPriorities, { min: 1, length: 300 }),
+      technicalSkills: withPath('essentialSkills.technicalSkills', () => reportList(skills.technicalSkills, { min: 1, length: 300 })),
+      transferableSkills: withPath('essentialSkills.transferableSkills', () => reportList(skills.transferableSkills, { min: 1, length: 300 })),
+      learningPriorities: withPath('essentialSkills.learningPriorities', () => reportList(skills.learningPriorities, { min: 1, length: 300 })),
     },
-    roadmap: roadmap.map((item) => {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new AIRequestError('AI_INVALID_RESPONSE');
+    roadmap: roadmap.map((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) invalid(`roadmap[${index}]`, 'not an object');
       return {
-        title: reportText(item.title, 200),
-        stage: reportText(item.stage, 100),
-        milestones: reportList(item.milestones, { min: 1 }),
-        institutions: reportList(item.institutions),
-        entranceExams: reportList(item.entranceExams),
-        eligibility: reportList(item.eligibility),
-        qualifications: reportList(item.qualifications),
-        verificationNotes: reportList(item.verificationNotes),
+        title: withPath(`roadmap[${index}].title`, () => reportText(item.title, 200)),
+        stage: withPath(`roadmap[${index}].stage`, () => reportText(item.stage, 100)),
+        milestones: withPath(`roadmap[${index}].milestones`, () => reportList(item.milestones, { min: 1 })),
+        institutions: withPath(`roadmap[${index}].institutions`, () => reportList(item.institutions)),
+        entranceExams: withPath(`roadmap[${index}].entranceExams`, () => reportList(item.entranceExams)),
+        eligibility: withPath(`roadmap[${index}].eligibility`, () => reportList(item.eligibility)),
+        qualifications: withPath(`roadmap[${index}].qualifications`, () => reportList(item.qualifications)),
+        verificationNotes: withPath(`roadmap[${index}].verificationNotes`, () => reportList(item.verificationNotes)),
       };
     }),
     careerSummary: {
-      overview: reportText(summary.overview, 4000),
-      nextActions: reportList(summary.nextActions, { min: 1 }),
-      alternativeDirections: reportList(summary.alternativeDirections),
+      overview: withPath('careerSummary.overview', () => reportText(summary.overview, 4000)),
+      nextActions: withPath('careerSummary.nextActions', () => reportList(summary.nextActions, { min: 1 })),
+      alternativeDirections: withPath('careerSummary.alternativeDirections', () => reportList(summary.alternativeDirections)),
     },
-    estimatedTimeline: reportText(value.estimatedTimeline, 500),
+    estimatedTimeline: withPath('estimatedTimeline', () => reportText(value.estimatedTimeline, 500)),
   };
+}
+
+// The provider schema cannot express every count limit enforced above.
+// Normalizing only slices over-long lists; it never fills missing fields or
+// invents content, and the normalized result is still fully validated.
+function normalizeReport(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const clone = JSON.parse(JSON.stringify(value));
+  const cap = (list, max) => (Array.isArray(list) ? list.slice(0, max) : list);
+  if (clone.essentialSkills && typeof clone.essentialSkills === 'object') {
+    for (const field of ['technicalSkills', 'transferableSkills', 'learningPriorities']) {
+      clone.essentialSkills[field] = cap(clone.essentialSkills[field], 8);
+    }
+  }
+  if (Array.isArray(clone.roadmap)) {
+    clone.roadmap = clone.roadmap.slice(0, 8).map(step => {
+      if (!step || typeof step !== 'object' || Array.isArray(step)) return step;
+      for (const field of ['milestones', 'institutions', 'entranceExams', 'eligibility', 'qualifications', 'verificationNotes']) {
+        step[field] = cap(step[field], 8);
+      }
+      return step;
+    });
+  }
+  if (clone.careerSummary && typeof clone.careerSummary === 'object') {
+    clone.careerSummary.nextActions = cap(clone.careerSummary.nextActions, 8);
+    clone.careerSummary.alternativeDirections = cap(clone.careerSummary.alternativeDirections, 8);
+  }
+  return clone;
 }
 
 function validateSkillDiscovery(value, selectedSkills = [], candidates = []) {
@@ -248,6 +297,6 @@ function validateReportTranslation(value, source) {
 }
 
 module.exports = {
-  transitions, labelKey, validateSuggestions, validateReport, validateSkillDiscovery,
-  validateReportTranslation, plainText,
+  transitions, labelKey, validateSuggestions, validateReport, normalizeReport,
+  validateSkillDiscovery, validateReportTranslation, plainText,
 };

@@ -5,6 +5,13 @@ const PROVIDERS = new Set(['gemini', 'groq']);
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const PER_ATTEMPT_TIMEOUT_MS = 10000;
 
+// Diagnostics are structural metadata only: never provider text or content.
+function invalidResponse(stage, detail = {}) {
+  const error = new AIRequestError('AI_INVALID_RESPONSE');
+  error.diagnostics = { stage, ...detail };
+  return error;
+}
+
 const nodeSchema = {
   type: Type.ARRAY,
   items: {
@@ -275,7 +282,10 @@ async function callGemini({ prompt, kind, signal, env }) {
   try {
     return JSON.parse(response.text);
   } catch {
-    throw new AIRequestError('AI_INVALID_RESPONSE');
+    throw invalidResponse('json_parse', {
+      provider: 'gemini',
+      textLength: typeof response.text === 'string' ? response.text.length : null,
+    });
   }
 }
 
@@ -350,15 +360,25 @@ async function callGroq({ prompt, kind, signal, env }) {
     try {
       body = JSON.parse(text);
     } catch {
-      throw new AIRequestError('AI_INVALID_RESPONSE');
+      throw invalidResponse('provider_body_parse', { provider: 'groq', bodyLength: text.length });
     }
     const content = body?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) throw new AIRequestError('AI_INVALID_RESPONSE');
+    if (typeof content !== 'string' || !content.trim()) {
+      throw invalidResponse('empty_content', {
+        provider: 'groq',
+        finishReason: body?.choices?.[0]?.finish_reason ?? null,
+      });
+    }
     let parsed;
     try {
       parsed = JSON.parse(content);
     } catch {
-      throw new AIRequestError('AI_INVALID_RESPONSE');
+      throw invalidResponse('json_parse', {
+        provider: 'groq',
+        contentLength: content.length,
+        finishReason: body?.choices?.[0]?.finish_reason ?? null,
+        completionTokens: body?.usage?.completion_tokens ?? null,
+      });
     }
     if (kind === 'summary' || kind === 'translation' || kind === 'skillDiscovery') return parsed;
     if (Array.isArray(parsed?.nodes)) return parsed.nodes;

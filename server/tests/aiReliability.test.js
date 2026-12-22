@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { requestAI, AIRequestError } = require('../utils/aiRequest');
-const { transitions, validateSuggestions, validateReport } = require('../utils/aiOutput');
+const { transitions, validateSuggestions, validateReport, normalizeReport } = require('../utils/aiOutput');
 const { createGenerationCache } = require('../utils/generationCache');
 
 const suggestion = (overrides = {}) => ({
@@ -261,6 +261,52 @@ test('AI summaries are validated before saving', () => {
   }
 });
 
+test('over-limit report lists are bounded before validation without filling missing fields', () => {
+  const base = {
+    essentialSkills: { technicalSkills: ['a'], transferableSkills: ['b'], learningPriorities: ['c'] },
+    roadmap: [{
+      title: 't', stage: 's', milestones: ['m'], institutions: [],
+      entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [],
+    }],
+    careerSummary: { overview: 'o', nextActions: ['n'], alternativeDirections: [] },
+    estimatedTimeline: 't',
+  };
+  const overSkills = {
+    ...base,
+    essentialSkills: { ...base.essentialSkills, technicalSkills: Array.from({ length: 10 }, (_, index) => `skill ${index}`) },
+  };
+  assert.throws(() => validateReport(overSkills), error => {
+    assert.equal(error.code, 'AI_INVALID_RESPONSE');
+    assert.equal(error.diagnostics?.stage, 'validation');
+    assert.equal(error.diagnostics?.path, 'essentialSkills.technicalSkills');
+    assert.deepEqual(Object.keys(error.diagnostics).sort(), ['path', 'reason', 'stage']);
+    assert.equal(JSON.stringify(error.diagnostics).includes('skill 0'), false);
+    return true;
+  });
+  const overRoadmap = { ...base, roadmap: Array.from({ length: 9 }, () => base.roadmap[0]) };
+  assert.throws(() => validateReport(overRoadmap), error => error.diagnostics?.path === 'roadmap');
+  const normalized = normalizeReport({ ...overSkills, roadmap: overRoadmap.roadmap });
+  assert.equal(normalized.essentialSkills.technicalSkills.length, 8);
+  assert.equal(normalized.roadmap.length, 8);
+  assert.equal(validateReport(normalized).roadmap.length, 8);
+
+  // Normalization never fills a rejected field.
+  assert.throws(() => validateReport(normalizeReport({
+    ...base, careerSummary: { ...base.careerSummary, overview: '' },
+  })), error => error.diagnostics?.path === 'careerSummary.overview');
+
+  // Malformed types and missing required content stay rejected after normalization.
+  for (const malformed of [
+    { ...base, essentialSkills: { ...base.essentialSkills, technicalSkills: 'not-an-array' } },
+    { ...base, roadmap: 'not-an-array' },
+    { ...base, roadmap: [] },
+    { ...base, careerSummary: null },
+    { ...base, careerSummary: { ...base.careerSummary, nextActions: [] } },
+  ]) {
+    assert.throws(() => validateReport(normalizeReport(malformed)), { code: 'AI_INVALID_RESPONSE' });
+  }
+});
+
 // Replace the provider SDK before loading the Gemini wrapper: no real network calls.
 const genai = require('@google/genai');
 let clientOptions;
@@ -345,8 +391,14 @@ test('Gemini wrapper uses GEMINI_MODEL, validates JSON and never retries rejecte
     request = value;
     return { text: JSON.stringify({ outcomes: ['ok'], advice: 'a', estimatedTimeline: 't' }) };
   };
-  await ai.generatePathSummary([{ category: 'job', label: 'Role', description: 'Work' }]);
+  await ai.generatePathSummary([
+    { category: 'job', label: 'Software Engineer', description: 'Build systems' },
+    { category: 'skill', label: 'Testing', description: 'Verify systems' },
+  ]);
   assert.equal(request.model, 'gemini-flash-latest');
+  assert.match(request.contents, /Software Engineer/);
+  assert.match(request.contents, /Testing/);
+  assert.match(request.contents, /specialization/);
 
   process.env.GEMINI_MODEL = 'gemini-custom-test';
   providerCalls = [];

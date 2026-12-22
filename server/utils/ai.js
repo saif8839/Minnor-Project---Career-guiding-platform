@@ -105,6 +105,11 @@ Do not fabricate institutions, admission cutoffs, fees, rankings, salaries, or o
 - "alternativeDirections": relevant alternative directions.
 
 Also return "estimatedTimeline": a realistic time estimate for the path.
+
+Keep the report within these limits: 3-6 items for each essentialSkills list, 3-6 roadmap items, 1-4 milestones per roadmap item, 0-4 items for each other roadmap list, 3-5 careerSummary nextActions and 0-5 alternativeDirections. Keep each skill or list item under 300 characters, each roadmap title under 200, each stage under 100, the overview under 4000 and the timeline under 500.
+
+If the path ends in a skill under a job, treat that skill as a specialization of the selected career. Focus on the career and how the skill deepens it; do not describe the final skill as a separate job.
+
 These are exploratory suggestions, not guarantees of admission, employment, salary or outcomes. Use plain text only, never HTML.`;
   return callAIWithRetry(prompt, 'summary');
 }
