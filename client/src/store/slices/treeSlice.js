@@ -110,6 +110,7 @@ export const restorePath = createAsyncThunk('tree/restorePath', async (values, {
 const emptyChildrenState = {
   error: null,
   generationError: null,
+  generationCode: null,
   canGenerate: false,
   generating: false,
   childrenRequestId: null,
@@ -226,6 +227,7 @@ const treeSlice = createSlice({
         state.loading = true;
         state.error = null;
         state.generationError = null;
+        state.generationCode = null;
         state.canGenerate = false;
         state.generating = false;
         state.generateRequestId = null;
@@ -267,6 +269,7 @@ const treeSlice = createSlice({
         status.generateRequestId = action.meta.requestId;
         state.generating = true;
         state.generationError = null;
+        state.generationCode = null;
         state.generateRequestId = action.meta.requestId;
       })
       .addCase(generateChildren.fulfilled, (state, action) => {
@@ -287,6 +290,7 @@ const treeSlice = createSlice({
         if (action.meta.requestId !== state.generateRequestId) return;
         state.generating = false;
         state.generationError = null;
+        state.generationCode = null;
         state.error = null;
         state.currentChildren = action.payload.children;
         state.canGenerate = false;
@@ -302,6 +306,7 @@ const treeSlice = createSlice({
         if (action.meta.requestId !== state.generateRequestId) return;
         state.generating = false;
         state.generationError = action.payload?.message || 'AI suggestions are unavailable right now.';
+        state.generationCode = action.payload?.code || null;
       })
       .addCase(restorePath.pending, (state, action) => {
         state.restore.loading = true;

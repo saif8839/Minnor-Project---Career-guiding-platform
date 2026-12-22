@@ -55,13 +55,18 @@ with development values, and leave `MONGO_URI` unset. For an existing Atlas
 configuration, derive `DEV_MONGO_URI` privately from the same connection settings,
 changing only the database path to `/pathfinder_dev` and preserving query options.
 Do not paste connection credentials into issues or chat.
-Use a separate development Gemini key for local AI usage. With no key or a key
-rejected by the provider, stored search matches and static/fallback summaries
-keep working; explicit AI generation reports a sanitized unavailable error.
-The existing key is never replaced or rotated automatically. If the configured
-key returns HTTP 401, create a private development key yourself and update only
-your local ignored `server/.env`; never paste credentials into issues or chat.
-`GEMINI_MODEL` is optional and defaults to `gemini-flash-latest`.
+Configure the AI provider explicitly with `AI_PROVIDER=gemini` (the default
+when unset) or `AI_PROVIDER=groq`, and keep the matching key only in the
+ignored `server/.env`. Only the configured provider is called; there is no
+automatic fallback to another provider. With no key or a key rejected by the
+provider, stored search matches and static/fallback summaries keep working;
+explicit AI generation reports a sanitized unavailable error. The existing key
+is never replaced or rotated automatically. If the configured key returns
+HTTP 401/403 or the account requires billing, create or fix a private
+development key yourself and update only your local ignored `server/.env`;
+never paste credentials into issues or chat. `GROQ_MODEL` defaults to
+`openai/gpt-oss-120b`; `GEMINI_MODEL` defaults to `gemini-flash-latest`.
+Restart the server after changing the provider or keys.
 Set `JWT_SECRET` to a unique value of at least 32 varied characters. Startup
 rejects missing, weak or documented example secrets, and it refuses a production
 `MONGO_URI` without an explicit database name. `CLIENT_URL` is required in production.
@@ -110,12 +115,65 @@ Server variables are documented in `server/.env.example`:
 | `MONGO_URI` | Existing production URI; used only in production mode |
 | `PORT` | API port; default 5000 |
 | `JWT_SECRET` | Authentication signing secret; required, unique, at least 32 varied characters |
-| `GEMINI_API_KEY` | Server-only Gemini key; never a Vite variable |
+| `AI_PROVIDER` | `gemini` (default when unset) or `groq`; only the configured provider is called |
+| `GEMINI_API_KEY` | Server-only Gemini key; required when `AI_PROVIDER=gemini`; never a Vite variable |
 | `GEMINI_MODEL` | Optional Gemini model name; default `gemini-flash-latest` |
+| `GROQ_API_KEY` | Server-only Groq key; required when `AI_PROVIDER=groq`; never a Vite variable |
+| `GROQ_MODEL` | Optional Groq model name; default `openai/gpt-oss-120b` |
 | `CLIENT_URL` | Allowed frontend origin (without a path); required in production |
 
 Client `VITE_API_URL` must include `/api` and is baked into the build;
 default `/api`, separate-host example `https://<api-host>/api`.
+
+### AI provider configuration
+
+- `AI_PROVIDER` selects exactly one provider (`gemini` or `groq`). Unset or
+  empty defaults to `gemini` for backward compatibility. An unsupported value
+  returns the sanitized `AI_UNAVAILABLE` error; a missing key for the selected
+  provider returns `AI_AUTH_FAILED`. There is no automatic cross-provider
+  fallback, and credentials remain server-side only (never `VITE_*`).
+- Gemini continues to use the existing `@google/genai` integration with JSON
+  response schemas. Groq uses native `fetch` (no added dependency) against
+  `https://api.groq.com/openai/v1/chat/completions` with
+  `Authorization: Bearer <GROQ_API_KEY>` and strict Structured Outputs
+  (`response_format: { type: "json_schema", json_schema: { name, strict: true, schema } }`).
+  Strict schemas require every property in `required` and
+  `additionalProperties: false` on every object; node lists are wrapped in
+  `{ "nodes": [...] }` for Groq and unwrapped by the adapter.
+- Prompts, shared output validation, label normalization/deduplication,
+  generation caching, AI rate limits and the 10-second per-attempt /
+  30-second overall timeout with bounded `429`/`503` retries are reused for
+  both providers. Provider responses are never returned or logged raw.
+- **Free-tier limitations:** Official Groq documentation lists free-plan limits
+  for `openai/gpt-oss-120b` of 10 requests/minute, 100 requests/day,
+  8K tokens/minute and 200K tokens/day (limits and paid Developer-tier pricing
+  can change; check the Groq console). The app's `AI_RATE_LIMIT` (10/minute per
+  IP by default) is additional to provider-side limits. Live verification on
+  the configured development account/model succeeded without a billing
+  restriction; the exact account plan was not inspected. If the account
+  requires billing or paid usage, stop and do not add a paid provider.
+- **Live verification (2026-12-22, development database only):** Groq model
+  listing returned HTTP 200 in ~525 ms and listed `openai/gpt-oss-120b`.
+  Stored-only search returned 2 matches in 154 ms with zero AI calls. Explicit
+  `POST /api/search/generate` for "Bachelor of Design in Sustainable Fashion"
+  returned 5 validated, deduplicated, persisted nodes in 2049 ms. Explicit
+  branch generation for "Sustainable Fashion Design" returned 4 persisted
+  children in 1632 ms. `POST /api/summary` returned AI-generated guidance
+  (no fallback) in 2172 ms for an uncached path; a repeat request for the same
+  path returned from the 5-minute cache in 126 ms. Live generated nodes were
+  marked `origin: "search"` / `"expansion"`, linked to their parent, restored
+  via a shared path, shown in the graph and summary, and attributed as
+  AI-suggested/AI-generated guidance. Full details and screenshots are in
+  `docs/PHASE_4D_AI_VERIFICATION.md` and `docs/screenshots/phase-4d/`.
+- **Remaining issues:** Live Gemini generation remains blocked by the
+  configured project's HTTP 403 free-tier/billing restriction; Gemini stays
+  configurable but was verified only with mocks. Groq free-tier quotas are
+  shared with any other use of the same API key, and app rate limits are per
+  server process. Summary guidance is normalized to plain text before caching
+  and storage (common Markdown markers and HTML tags are stripped; raw HTML is
+  never rendered), and legacy cached summaries are re-normalized on cache hits.
+  Deployment follow-ups (production indexes, shared rate limiting, graceful
+  shutdown/readiness, SPA fallback/CSP) remain unchanged.
 
 ### Database safety and future deployment
 
@@ -239,11 +297,16 @@ between replicas.
 
 Successful AI generations are cached per server process for 5 minutes with a
 maximum of 128 entries; concurrent identical requests share one in-flight
-provider call. Failures (including auth errors, timeouts, rate limits, provider
-errors and invalid output) are never cached. Provider credentials and raw
-provider errors are never returned to clients. Provider `401`/`403` failures are
-not retried; `429`/`503` responses use at most three bounded attempts within the
-30-second deadline.
+provider call. Failures (including auth errors, billing restrictions, timeouts,
+rate limits, provider errors and invalid output) are never cached. Provider
+credentials and raw provider errors are never returned to clients. Provider
+`401`/`403` failures are not retried; billing restrictions are classified as
+`AI_BILLING_REQUIRED` (HTTP 402 or clear billing/free-tier indicators on
+400/403) while other 401/403 failures remain `AI_AUTH_FAILED`. `429`/`503`
+responses use at most three bounded attempts within the 30-second deadline.
+AI failures emit a sanitized diagnostic log line containing only provider,
+operation, error code, provider HTTP status, attempt count and duration — never
+prompts, credentials or raw provider bodies.
 
 ### Database indexes and future production migration
 
@@ -303,16 +366,23 @@ npm run build --prefix client
 ```
 
 Tests start temporary MongoDB on a random loopback port and remove it afterward.
-They do not load `server/.env`, connect to Atlas, or call Gemini. The first run
-may download a MongoDB binary; subsequent runs use its cache. No credentials are needed.
+They do not load `server/.env`, connect to Atlas, or call Gemini or Groq. The
+first run may download a MongoDB binary; subsequent runs use its cache. No
+credentials are needed.
 
 AI requests have a 10-second per-attempt timeout and 30-second overall deadline,
 including up to three attempts on provider 429/503 responses. SDK retries are
-disabled to avoid multiplied attempts. Auth failures (`AI_AUTH_FAILED`), rate
-limits (`AI_RATE_LIMITED`), provider failures (`AI_UNAVAILABLE`) and timeouts
+disabled to avoid multiplied attempts. Auth failures (`AI_AUTH_FAILED`),
+billing restrictions (`AI_BILLING_REQUIRED`), rate limits
+(`AI_RATE_LIMITED`), provider failures (`AI_UNAVAILABLE`) and timeouts
 (`AI_TIMEOUT`) use sanitized 503/504 responses; invalid output uses
-`AI_INVALID_RESPONSE` (502). Invalid credentials and invalid output are not
-retried. Explicit search and node generation return these safe errors (the
-frontend keeps stored results and offers retry); summaries keep their existing
-successful shape and add a `fallback` code when static guidance is used. Axios
-requests time out after 40 seconds.
+`AI_INVALID_RESPONSE` (502). Invalid credentials, billing restrictions and
+invalid output are not retried. Explicit search and node generation return
+these safe errors (the frontend keeps stored results and offers retry, with a
+short readable label in graph nodes and a fuller explanation in the details
+panel); summaries keep their existing successful shape and add a `fallback`
+code when static guidance is used. The search UI labels the explicit action
+"Explore with AI" and never calls AI while typing; generated content is marked
+"AI-suggested" in search, graph, list and details, and summaries are marked
+"AI-generated guidance" only when no fallback occurred. Axios requests time out
+after 40 seconds.

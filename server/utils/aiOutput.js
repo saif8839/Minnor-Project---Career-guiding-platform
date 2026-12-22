@@ -16,6 +16,42 @@ function text(value, max) {
   return value.trim();
 }
 
+// Model guidance is stored and rendered as plain text only. Strip common
+// Markdown/HTML syntax instead of rendering HTML or adding a Markdown renderer.
+function plainText(value) {
+  if (typeof value !== 'string') return value;
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/gi, '$1')
+    .replace(/<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/gi, '')
+    .replace(/```[^\n]*\n?/g, '')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/`/g, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '')
+    .replace(/^[ \t]{0,3}>[ \t]?/gm, '')
+    .replace(/^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/gm, '')
+    .replace(/^([ \t]*)[-*+][ \t]+/gm, '$1• ')
+    .replace(/\\([\\`*_{}\[\]()#+\-.!>~])/g, '$1')
+    .replace(/(\*\*\*|___)(?=\S)([^\n]*?\S)\1/g, '$2')
+    .replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, '$2')
+    .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?=$|[^\w*])/g, '$1$2')
+    .replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?=$|[^\w])/g, '$1$2')
+    .replace(/~~(?=\S)([^~\n]*?\S)~~/g, '$1')
+    .replace(/\*\*|__/g, '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function reportText(value, max) {
+  if (typeof value !== 'string' || !value.trim() || value.length > max) throw new AIRequestError('AI_INVALID_RESPONSE');
+  return text(plainText(value), max);
+}
+
 function validateSuggestions(value, categories = Object.keys(transitions), excluded = []) {
   if (!Array.isArray(value) || !value.length || value.length > 5) throw new AIRequestError('AI_INVALID_RESPONSE');
   const seen = new Set(excluded);
@@ -41,8 +77,8 @@ function validateReport(value) {
   if (!Array.isArray(value?.outcomes) || !value.outcomes.length || value.outcomes.length > 5) {
     throw new AIRequestError('AI_INVALID_RESPONSE');
   }
-  return { outcomes: value.outcomes.map(outcome => text(outcome, 500)), advice: text(value.advice, 8000),
-    estimatedTimeline: text(value.estimatedTimeline, 500) };
+  return { outcomes: value.outcomes.map(outcome => reportText(outcome, 500)), advice: reportText(value.advice, 8000),
+    estimatedTimeline: reportText(value.estimatedTimeline, 500) };
 }
 
-module.exports = { transitions, labelKey, validateSuggestions, validateReport };
+module.exports = { transitions, labelKey, validateSuggestions, validateReport, plainText };

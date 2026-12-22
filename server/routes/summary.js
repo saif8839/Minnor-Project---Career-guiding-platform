@@ -35,7 +35,9 @@ router.post('/', optionalAuth, async (req, res, next) => {
   let fallback;
   try {
     const key = JSON.stringify(ordered.map(n => [n._id, n.label, n.category, n.description]));
-    report = await req.app.locals.generate(`summary:${key}`, async () => validateReport(await generatePathSummary(ordered)));
+    const result = await req.app.locals.generate(`summary:${key}`, async () => validateReport(await generatePathSummary(ordered)));
+    // Re-validate cached values so summaries cached before plain-text normalization stay safe.
+    report = validateReport(result);
   } catch (error) {
     fallback = error instanceof AIRequestError ? error.code : 'AI_UNAVAILABLE';
     report = { outcomes: generateOutcomes(ordered.at(-1)), advice: generateAdvice(ordered), estimatedTimeline: generateTimeline(ordered) };

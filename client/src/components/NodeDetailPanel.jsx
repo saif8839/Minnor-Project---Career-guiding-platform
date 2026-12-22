@@ -4,6 +4,7 @@ import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import Alert from './ui/Alert';
+import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import { branchViewState, isAiSuggested, storedNextSteps } from '../utils/nodeDetail';
 
 export default function NodeDetailPanel({
@@ -75,7 +76,11 @@ export default function NodeDetailPanel({
               </ul>
             )}
             {state === 'generating' && <p role="status">Finding suggestions…</p>}
-            {status?.generationError && <Alert variant="warning" title="Suggestions unavailable">{status.generationError}</Alert>}
+            {status?.generationError && (
+              <Alert variant="warning" title={aiErrorTitle(status.generationCode, 'Suggestions unavailable')}>
+                {aiErrorDetail(status.generationCode, status.generationError)}
+              </Alert>
+            )}
             {(state === 'suggestible' || state === 'generating') && (
               <Button variant="accent" size="sm" loading={state === 'generating'} onClick={onGenerate}>
                 {state !== 'generating' && <Sparkles size={15} aria-hidden="true" />}

@@ -3,12 +3,14 @@ import { useEffect, useRef } from 'react';
 import { ChevronRight, Loader2, SearchX, Sparkles, TriangleAlert } from 'lucide-react';
 import { searchNodes, setDropdownOpen } from '../store/slices/searchSlice';
 import { CategoryBadge, CategoryIcon } from './Category';
+import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
+import { aiErrorDetail } from '../utils/aiErrors';
 
 export default function SearchDropdown({ onSelect }) {
   const dispatch = useDispatch();
-  const { results, dropdownOpen, loading, generating, generated, error, query } =
+  const { results, dropdownOpen, loading, generating, generated, error, errorCode, query } =
     useSelector((s) => s.search);
   const dropdownRef = useRef(null);
 
@@ -42,7 +44,7 @@ export default function SearchDropdown({ onSelect }) {
         <div className="flex items-center gap-3 p-4 text-text-secondary" role="status">
           <Loader2 className="h-4 w-4 animate-spin text-coral" aria-hidden="true" />
           <span className="text-sm">
-            {generating ? 'Generating AI suggestions...' : 'Searching saved paths...'}
+            {generating ? 'Exploring with AI...' : 'Searching saved paths...'}
           </span>
         </div>
       )}
@@ -53,7 +55,7 @@ export default function SearchDropdown({ onSelect }) {
           className="flex items-start gap-2 border-b border-warning/20 bg-warning/10 px-4 py-2.5 text-xs text-warning"
         >
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{error} Saved matches are still shown below.</span>
+          <span>{aiErrorDetail(errorCode, error)} Saved matches are still shown below.</span>
         </div>
       )}
 
@@ -63,7 +65,7 @@ export default function SearchDropdown({ onSelect }) {
             <SearchX className="h-4 w-4" aria-hidden="true" />
           </div>
           <p className="text-body-sm text-text-secondary">
-            {error || 'No saved matches found. Try a different term or generate suggestions.'}
+            {error ? aiErrorDetail(errorCode, error) : 'No saved matches found. Try a different term or explore with AI.'}
           </p>
         </div>
       )}
@@ -91,6 +93,9 @@ export default function SearchDropdown({ onSelect }) {
                     {node.label}
                   </span>
                   <CategoryBadge category={node.category} />
+                  {(node.origin === 'search' || node.origin === 'expansion') && (
+                    <Badge variant="coral">AI-suggested</Badge>
+                  )}
                 </div>
                 {node.description && (
                   <p className="mt-0.5 truncate text-xs text-text-muted">{node.description}</p>
@@ -108,7 +113,7 @@ export default function SearchDropdown({ onSelect }) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-surface-raised/60 px-4 py-2">
         <p className="text-xs text-text-muted">
           {results.length} result{results.length !== 1 ? 's' : ''}
-          {generated ? ' · AI suggestions' : ' · Click any to start your career tree'}
+          {generated ? ' · AI suggestions added' : ' · Click any to start your career tree'}
         </p>
         {canGenerate && (
           <Button
@@ -118,7 +123,7 @@ export default function SearchDropdown({ onSelect }) {
             onClick={handleGenerate}
           >
             <Sparkles className="h-3 w-3" aria-hidden="true" />
-            {error ? 'Retry AI generation' : 'Generate with AI'}
+            Explore with AI
           </Button>
         )}
       </div>

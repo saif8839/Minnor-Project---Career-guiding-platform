@@ -12,6 +12,7 @@ import { Skeleton, SkeletonText } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import { buttonClasses } from '../utils/buttonClasses';
 import { explorerPathForSummary } from '../utils/pathUrl';
+import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import './workspace.css';
 
 export default function Summary() {
@@ -65,11 +66,11 @@ export default function Summary() {
                     </Badge>
                   </div>
                   {data.fallback && (
-                    <Alert variant="warning" title="AI guidance is unavailable" className="mb-5"
+                    <Alert variant="warning" title={aiErrorTitle(data.fallback, 'AI guidance is unavailable')} className="mb-5"
                       actions={<Button id="retry-summary-btn" variant="secondary" size="sm" loading={loading} onClick={retry}>
                         {loading ? 'Retrying…' : 'Retry AI summary'}
                       </Button>}>
-                      {error || 'This report uses standard guidance for the steps you selected.'}
+                      {aiErrorDetail(data.fallback, error || 'This report uses standard guidance for the steps you selected.')}
                     </Alert>
                   )}
                   <article className="report-guidance">

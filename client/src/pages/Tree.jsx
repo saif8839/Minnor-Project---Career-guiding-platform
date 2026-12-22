@@ -15,6 +15,7 @@ import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import { SkeletonCard } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
+import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import './workspace.css';
 
 const CareerGraph = lazy(() => import('../components/graph/CareerGraph'));
@@ -148,7 +149,11 @@ export default function Tree() {
         <p className="workspace-kicker"><Sparkles size={16} /> Suggested directions</p>
         <h3>No listed options after {active.label}</h3>
         <p>Ask AI to suggest possible next steps, or generate a summary of the path you already have.</p>
-        {status.generationError && <Alert variant="warning" title="Suggestions unavailable">{status.generationError}</Alert>}
+        {status.generationError && (
+          <Alert variant="warning" title={aiErrorTitle(status.generationCode, 'Suggestions unavailable')}>
+            {aiErrorDetail(status.generationCode, status.generationError)}
+          </Alert>
+        )}
         <Button id="generate-children-btn" variant="accent" loading={status.generating}
           onClick={() => dispatch(generateChildren(active._id))}>
           {!status.generating && <Sparkles size={16} />}

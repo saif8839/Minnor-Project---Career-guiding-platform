@@ -10,6 +10,7 @@
 .graph-node--job { --node-accent: #e1484b; }
 .graph-node--skill { --node-accent: #bba2ff; }
 .graph-node__category { display: flex; align-items: center; gap: .4rem; color: var(--node-accent); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.graph-node__ai { padding: .05rem .28rem; border: 1px solid #765b5e; border-radius: .3rem; color: #ffb3a9; font-size: .58rem; letter-spacing: .04em; }
 .graph-node strong { font: 600 1rem/1.25 var(--font-display); }
 .graph-node__top { display: flex; align-items: center; justify-content: space-between; gap: .3rem; min-height: 1.75rem; }
 .graph-node__top .graph-node__category { min-width: 0; }

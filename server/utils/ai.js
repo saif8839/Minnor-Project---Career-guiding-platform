@@ -1,74 +1,41 @@
-const { GoogleGenAI, Type } = require('@google/genai');
 const { requestAI, AIRequestError } = require('./aiRequest');
+const { resolveProvider, generateStructured } = require('./aiProvider');
 
-let ai;
-
-const nodeSchema = {
-  type: Type.ARRAY,
-  items: {
-    type: Type.OBJECT,
-    properties: {
-      label: { type: Type.STRING, description: 'The name of the node, e.g., Software Engineer, Science, Physics' },
-      description: { type: Type.STRING, description: 'A brief description of the career path, subject, or stream' },
-      icon: { type: Type.STRING, description: 'A single emoji representing the node' },
-      category: { 
-        type: Type.STRING, 
-        enum: ['class', 'stream', 'subject', 'branch', 'job', 'skill'],
-        description: 'The type of node'
-      },
-      tags: { 
-        type: Type.ARRAY, 
-        items: { type: Type.STRING },
-        description: 'Relevant search tags or keywords'
-      }
-    },
-    required: ['label', 'description', 'icon', 'category', 'tags']
-  }
-};
-
-const summarySchema = {
-  type: Type.OBJECT,
-  properties: {
-    outcomes: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description: 'List of 3 to 5 realistic career outcomes or job roles at the end of this path.'
-    },
-    advice: {
-      type: Type.STRING,
-      description: 'A detailed, step-by-step explanation of what to do at each node in the path. Include actionable advice. Use newlines to format into paragraphs.'
-    },
-    estimatedTimeline: {
-      type: Type.STRING,
-      description: 'An estimated timeline for the entire path, e.g., "4–5 years (Degree + Entry level)".'
-    }
-  },
-  required: ['outcomes', 'advice', 'estimatedTimeline']
-};
+function logAIFailure({ provider, operation, error, durationMs }) {
+  const code = error instanceof AIRequestError ? error.code : 'AI_UNAVAILABLE';
+  const status = Number.isFinite(error?.providerStatus) ? error.providerStatus : null;
+  const attempts = Number.isFinite(error?.attempts) ? error.attempts : 1;
+  const safeProvider = provider === 'gemini' || provider === 'groq' ? provider : 'unknown';
+  const safeOperation = ['search', 'expansion', 'summary'].includes(operation) ? operation : 'unknown';
+  // Only classification and timing are logged: never prompts, credentials or raw provider bodies.
+  console.warn('[ai] request failed', JSON.stringify({
+    event: 'ai_failure',
+    provider: safeProvider,
+    operation: safeOperation,
+    code,
+    providerStatus: status,
+    attempts,
+    durationMs: Math.max(0, Math.round(durationMs)),
+  }));
+}
 
 /**
- * Helper to call Gemini AI with exponential backoff retries for 503/429 errors.
+ * Call the explicitly configured provider with timeout and bounded retry safeguards.
+ * There is no automatic fallback between providers.
  */
-async function callAIWithRetry(prompt, schema) {
-  if (!process.env.GEMINI_API_KEY) throw new AIRequestError('AI_AUTH_FAILED');
-  return requestAI(async (signal) => {
-    ai ||= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || 'gemini-flash-latest',
-      contents: prompt,
-      config: {
-        abortSignal: signal,
-        httpOptions: { timeout: 10000, retryOptions: { attempts: 1 } },
-        responseMimeType: 'application/json',
-        responseSchema: schema,
-      }
-    });
-    try {
-      return JSON.parse(response.text);
-    } catch {
-      throw new AIRequestError('AI_INVALID_RESPONSE');
-    }
-  });
+async function callAIWithRetry(prompt, kind) {
+  const env = process.env;
+  const started = Date.now();
+  let provider = 'unknown';
+  try {
+    provider = resolveProvider(env);
+    return await requestAI(
+      signal => generateStructured({ prompt, kind, signal, env }),
+    );
+  } catch (error) {
+    logAIFailure({ provider, operation: kind, error, durationMs: Date.now() - started });
+    throw error;
+  }
 }
 
 /**
@@ -79,7 +46,7 @@ async function generateSearchNodes(query) {
 Generate 3 to 5 nodes related to this search query that could be starting points or direct answers for their career path.
 The category must be one of: 'class', 'stream', 'subject', 'branch', 'job', 'skill'.`;
 
-  return callAIWithRetry(prompt, nodeSchema);
+  return callAIWithRetry(prompt, 'search');
 }
 
 /**
@@ -96,7 +63,7 @@ For example, if the parent is a 'stream' like 'Science', the children could be '
 If the parent is a 'job', the children could be 'skills' required or related specialized 'jobs'.
 Use only these next-step categories: ${allowedCategories.join(', ')}. Do not repeat the parent.`;
 
-  return callAIWithRetry(prompt, nodeSchema);
+  return callAIWithRetry(prompt, 'expansion');
 }
 
 /**
@@ -112,11 +79,11 @@ Generate a detailed career summary for this exact path.
 2. "advice": Provide a detailed, step-by-step breakdown of what the user needs to do at EACH node in this path. Be specific, actionable, and encouraging. Use multiple paragraphs for readability.
 3. "estimatedTimeline": Provide a realistic time estimate to complete this path.`;
 
-  return callAIWithRetry(prompt, summarySchema);
+  return callAIWithRetry(prompt, 'summary');
 }
 
 module.exports = {
   generateSearchNodes,
   generateChildNodes,
-  generatePathSummary
+  generatePathSummary,
 };
