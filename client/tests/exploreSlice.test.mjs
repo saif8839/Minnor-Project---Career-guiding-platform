@@ -5,6 +5,7 @@ import axiosInstance from '../src/api/axios.js';
 import exploreReducer, {
   fetchInterests, fetchStartingPoints, selectCategory, selectInterest,
 } from '../src/store/slices/exploreSlice.js';
+import { startingPointContext } from '../src/utils/startingPoint.js';
 
 const makeStore = () => configureStore({ reducer: { explore: exploreReducer } });
 const response = (config, data) => ({ data, headers: {}, config, status: 200 });
@@ -70,6 +71,13 @@ test('stale responses and failures cannot overwrite a newer filter', async () =>
   await store.dispatch(fetchStartingPoints({ category: 'subjects', page: 1 }));
   assert.equal(store.getState().explore.error, 'Unavailable');
   assert.equal(store.getState().explore.code, 'AI_UNAVAILABLE');
+});
+
+test('starting point context distinguishes roots, parents and orphans', () => {
+  assert.equal(startingPointContext({ parentId: null, parent: null }), 'Top level');
+  assert.equal(startingPointContext({ parentId: 'p1', parent: { label: 'Software Engineer', category: 'job' } }), 'Software Engineer · job');
+  assert.equal(startingPointContext({ parentId: 'missing', parent: null }), 'Parent unavailable');
+  assert.equal(startingPointContext(null), '');
 });
 
 test('interest areas load from the bounded explore endpoint', async () => {

@@ -1,9 +1,11 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axiosInstance from '../../api/axios.js';
 import { resetTree } from './treeSlice.js';
-import { clearSummary } from './summarySlice.js';
+import { clearSummary, LAST_SUMMARY_KEY } from './summarySlice.js';
 import { clearSearch } from './searchSlice.js';
 import { resetExperts } from './expertSlice.js';
+import { clearSkills } from './skillSetSlice.js';
+import { resetExplore } from './exploreSlice.js';
 
 const TOKEN_KEY = 'pf_token';
 
@@ -225,6 +227,13 @@ export const logoutUser = () => (dispatch) => {
   dispatch(clearSummary());
   dispatch(clearSearch());
   dispatch(resetExperts());
+  dispatch(clearSkills());
+  dispatch(resetExplore());
+  try {
+    localStorage.removeItem(LAST_SUMMARY_KEY);
+  } catch {
+    // Storage may be unavailable; in-memory state is still cleared.
+  }
 };
 
 export const { setCredentials, logout, clearError } = authSlice.actions;

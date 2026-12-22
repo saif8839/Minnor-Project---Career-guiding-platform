@@ -50,7 +50,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
   const { legacyFormat, ...sections } = report;
   const summary = await Summary.create({
     userId: req.user?._id ?? null, nodePath: ordered.map(node => node._id),
-    pathLabel, ...sections, legacyFormat: Boolean(legacyFormat),
+    pathLabel, ...sections, legacyFormat: Boolean(legacyFormat), fallback: fallback || null,
   });
   res.json({
     pathLabel, ...sections, ...(legacyFormat && { legacyFormat: true }),
@@ -71,6 +71,30 @@ function storedTranslation(summary, language, contentVersion) {
     item.language === language && item.contentVersion === contentVersion);
 }
 
+function canAccessSummary(summary, user) {
+  return !summary?.userId || String(summary.userId) === String(user?._id);
+}
+
+function summaryPayload(summary, path = []) {
+  const contentVersion = summary.contentVersion ?? 1;
+  return {
+    pathLabel: summary.pathLabel,
+    ...translationPayload(summary),
+    summaryId: summary._id,
+    contentVersion,
+    legacyFormat: Boolean(summary.legacyFormat),
+    fallback: summary.fallback ?? null,
+    path,
+    translations: (summary.translations ?? [])
+      .filter(item => item.contentVersion === contentVersion)
+      .map(item => ({
+        language: item.language,
+        contentVersion: item.contentVersion,
+        ...translationPayload(item),
+      })),
+  };
+}
+
 // Translation reuses the stored report: same facts, same structure, one AI
 // request for the whole report. English remains the default and needs no call.
 router.post('/:id/translate', optionalAuth, async (req, res, next) => {
@@ -81,7 +105,7 @@ router.post('/:id/translate', optionalAuth, async (req, res, next) => {
   const summary = await Summary.findById(req.params.id);
   if (!summary) return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
   // Guest summaries remain capability-accessible; owned summaries require their owner.
-  if (summary.userId && String(summary.userId) !== String(req.user?._id)) {
+  if (!canAccessSummary(summary, req.user)) {
     return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
   }
   const contentVersion = summary.contentVersion ?? 1;
@@ -117,6 +141,23 @@ router.post('/:id/translate', optionalAuth, async (req, res, next) => {
     }
   }
   return res.json({ summaryId: summary._id, contentVersion, language, ...translated, cached: false });
+});
+
+// Direct report access. This returns stored content only and never regenerates.
+router.get('/:id', optionalAuth, async (req, res) => {
+  if (!isObjectId(req.params.id)) throw new ValidationError('Invalid summary ID.', 'INVALID_OBJECT_ID');
+  const summary = await Summary.findById(req.params.id);
+  if (!summary || !canAccessSummary(summary, req.user)) {
+    return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+  }
+  const nodeIds = summary.nodePath.map(String);
+  const nodes = nodeIds.length
+    ? await Node.find({ _id: { $in: nodeIds } }).select('label category').lean()
+    : [];
+  const byId = new Map(nodes.map(node => [String(node._id), node]));
+  const path = nodeIds.map(id => byId.get(id)).filter(Boolean)
+    .map(node => ({ _id: node._id, label: node.label, category: node.category }));
+  return res.json(summaryPayload(summary, path));
 });
 
 const unique = values => [...new Set(values.filter(Boolean))];

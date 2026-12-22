@@ -19,7 +19,7 @@ function ChipList({ title, items = [], tone = 'neutral', note }) {
   if (!items.length) return null;
   return (
     <div className={`skill-group skill-group--${tone}`}>
-      <h5>{title}</h5>
+      <h4>{title}</h4>
       <ul>
         {items.map((item, index) => {
           const label = typeof item === 'string' ? item : item.label;
@@ -51,9 +51,9 @@ function CoverageMeter({ coverage, potential = false }) {
 function CoverageGroups({ items, render }) {
   return groupByCoverage(items).map(group => (
     <div key={group.id} className="coverage-group">
-      <h5 className="coverage-group__title">
+      <h4 className="coverage-group__title">
         {group.title} <span className="coverage-group__count">{group.items.length}</span>
-      </h5>
+      </h4>
       <p className="coverage-group__hint">{group.description}</p>
       <div className="skill-results__list">{group.items.map(render)}</div>
     </div>

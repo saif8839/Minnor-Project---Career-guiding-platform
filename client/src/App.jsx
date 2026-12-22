@@ -31,6 +31,7 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/tree" element={<Tree />} />
               <Route path="/summary" element={<Summary />} />
+              <Route path="/summary/:id" element={<Summary />} />
               <Route path="/experts" element={<Experts />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />

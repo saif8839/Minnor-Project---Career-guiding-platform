@@ -74,6 +74,72 @@ router.get('/interests', (req, res) => {
   res.json(Object.entries(INTERESTS).map(([id, interest]) => ({ id, label: interest.label })));
 });
 
+// Weighted keyword matching keeps short terms such as "AI" from matching inside
+// unrelated words and puts label/tag relevance ahead of incidental descriptions.
+async function interestResults(interest, page, limit) {
+  const terms = [...new Set(INTERESTS[interest].terms.map(term => term.toLowerCase()))];
+  const combined = terms.map(term => `\\b${escapeRegex(term)}\\b`).join('|');
+  const combinedRegex = new RegExp(combined, 'i');
+  const tagMatch = regex => ({
+    $anyElementTrue: {
+      $map: {
+        input: { $ifNull: ['$tags', []] },
+        as: 'tag',
+        in: { $regexMatch: { input: '$$tag', regex, options: 'i' } },
+      },
+    },
+  });
+  const termRegex = { $concat: ['\\b', '$$term', '\\b'] };
+  const [result] = await Node.aggregate([
+    {
+      $match: {
+        origin: { $ne: 'search' },
+        $or: [{ label: combinedRegex }, { tags: combinedRegex }, { description: combinedRegex }],
+      },
+    },
+    {
+      $addFields: {
+        discoveryScore: {
+          $add: [
+            { $cond: [{ $regexMatch: { input: '$label', regex: combined, options: 'i' } }, 4, 0] },
+            { $cond: [tagMatch(combined), 3, 0] },
+            { $cond: [{ $regexMatch: { input: '$description', regex: combined, options: 'i' } }, 1, 0] },
+          ],
+        },
+        matchedTerms: {
+          $filter: {
+            input: terms,
+            as: 'term',
+            cond: {
+              $or: [
+                { $regexMatch: { input: '$label', regex: termRegex, options: 'i' } },
+                tagMatch(termRegex),
+                { $regexMatch: { input: '$description', regex: termRegex, options: 'i' } },
+              ],
+            },
+          },
+        },
+      },
+    },
+    {
+      $facet: {
+        total: [{ $count: 'count' }],
+        items: [
+          { $sort: { discoveryScore: -1, label: 1, _id: 1 } },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          {
+            $project: {
+              label: 1, description: 1, icon: 1, category: 1, tags: 1, parentId: 1, matchedTerms: 1,
+            },
+          },
+        ],
+      },
+    },
+  ]);
+  return { total: result?.total?.[0]?.count ?? 0, rows: result?.items ?? [] };
+}
+
 // Stored starting points only. AI suggestions use the separate explicit search action.
 router.get('/', async (req, res) => {
   const { category, interest } = req.query;
@@ -90,25 +156,20 @@ router.get('/', async (req, res) => {
   const page = positiveInteger(req.query.page, 'page', { fallback: 1, min: 1, max: MAX_PAGE });
   const limit = positiveInteger(req.query.limit, 'limit', { fallback: DEFAULT_LIMIT, min: 1, max: MAX_LIMIT });
 
-  let filter;
+  let total;
+  let rows;
   if (interest !== undefined) {
-    const terms = INTERESTS[interest].terms;
-    const pattern = new RegExp(terms.map(escapeRegex).join('|'), 'i');
-    filter = {
-      origin: { $ne: 'search' },
-      $or: [{ label: pattern }, { tags: pattern }, { description: pattern }, { category: pattern }],
-    };
+    ({ total, rows } = await interestResults(interest, page, limit));
   } else {
-    filter = { origin: { $ne: 'search' }, ...STARTING_CATEGORIES[categoryId].filter };
+    const filter = { origin: { $ne: 'search' }, ...STARTING_CATEGORIES[categoryId].filter };
+    total = await Node.countDocuments(filter);
+    rows = await Node.find(filter)
+      .sort({ label: 1, _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .select('label description icon category tags parentId')
+      .lean();
   }
-
-  const total = await Node.countDocuments(filter);
-  const rows = await Node.find(filter)
-    .sort({ label: 1, _id: 1 })
-    .skip((page - 1) * limit)
-    .limit(limit)
-    .select('label description icon category tags parentId')
-    .lean();
   const parentIds = [...new Set(rows.map(row => row.parentId).filter(Boolean).map(String))];
   const parents = parentIds.length
     ? await Node.find({ _id: { $in: parentIds } }).select('label category').lean()

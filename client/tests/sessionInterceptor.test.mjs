@@ -10,7 +10,10 @@ globalThis.localStorage = {
 
 const { default: axiosInstance } = await import('../src/api/axios.js');
 const { default: store } = await import('../src/store/store.js');
-const { loginUser, restoreSession, setCredentials, logout } = await import('../src/store/slices/authSlice.js');
+const { loginUser, restoreSession, setCredentials, logout, logoutUser } = await import('../src/store/slices/authSlice.js');
+const { fetchSummary, LAST_SUMMARY_KEY } = await import('../src/store/slices/summarySlice.js');
+const { toggleSkill } = await import('../src/store/slices/skillSetSlice.js');
+const { selectCategory } = await import('../src/store/slices/exploreSlice.js');
 
 function httpError(config, status, data) {
   const error = new Error(`Request failed with status ${status}`);
@@ -229,4 +232,29 @@ test('an outdated restore 401 does not invalidate a newer session', async () => 
   assert.equal(auth.token, 'new-token');
   assert.equal(auth.user.name, 'Newer User');
   assert.equal(storage.get('pf_token'), 'new-token');
+});
+
+test('the frontend timeout exceeds the 30-second backend AI deadline', () => {
+  assert.ok(axiosInstance.defaults.timeout > 30000);
+});
+
+test('logout clears report, skill and discovery state', async () => {
+  store.dispatch(logoutUser());
+  axiosInstance.defaults.adapter = async config => ({
+    data: { summaryId: 's1', contentVersion: 1, estimatedTimeline: '1 year' },
+    status: 200,
+    headers: {},
+    config,
+  });
+  await store.dispatch(fetchSummary({ nodeIds: ['a'] }));
+  store.dispatch(toggleSkill({ _id: 'sk1', label: 'React', category: 'skill' }));
+  store.dispatch(selectCategory('skills'));
+  localStorage.setItem(LAST_SUMMARY_KEY, 's1');
+
+  store.dispatch(logoutUser());
+
+  assert.equal(store.getState().summary.data, null);
+  assert.deepEqual(store.getState().skillSet.selected, []);
+  assert.equal(store.getState().explore.category, 'education');
+  assert.equal(localStorage.getItem(LAST_SUMMARY_KEY), null);
 });

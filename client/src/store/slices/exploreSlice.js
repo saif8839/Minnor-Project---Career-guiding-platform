@@ -53,17 +53,19 @@ const emptyResults = () => ({
   requestId: null,
 });
 
+const initialState = () => ({
+  category: 'education',
+  interest: null,
+  ...emptyResults(),
+  interests: [],
+  interestsLoading: false,
+  interestsError: null,
+  aiQuery: null,
+});
+
 const exploreSlice = createSlice({
   name: 'explore',
-  initialState: {
-    category: 'education',
-    interest: null,
-    ...emptyResults(),
-    interests: [],
-    interestsLoading: false,
-    interestsError: null,
-    aiQuery: null,
-  },
+  initialState: initialState(),
   reducers: {
     selectCategory: (state, action) => {
       state.category = action.payload;
@@ -80,6 +82,7 @@ const exploreSlice = createSlice({
     setAiQuery: (state, action) => {
       state.aiQuery = action.payload;
     },
+    resetExplore: () => initialState(),
   },
   extraReducers: (builder) => {
     builder
@@ -124,5 +127,5 @@ const exploreSlice = createSlice({
   },
 });
 
-export const { selectCategory, selectInterest, setAiQuery } = exploreSlice.actions;
+export const { selectCategory, selectInterest, setAiQuery, resetExplore } = exploreSlice.actions;
 export default exploreSlice.reducer;

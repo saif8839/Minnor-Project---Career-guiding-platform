@@ -3,7 +3,14 @@ const { AIRequestError, isBillingError } = require('./aiRequest');
 
 const PROVIDERS = new Set(['gemini', 'groq']);
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const PER_ATTEMPT_TIMEOUT_MS = 10000;
+const SHORT_ATTEMPT_TIMEOUT_MS = 10000;
+const LONG_FORM_ATTEMPT_TIMEOUT_MS = 25000;
+
+function providerTimeout(kind) {
+  return kind === 'summary' || kind === 'translation'
+    ? LONG_FORM_ATTEMPT_TIMEOUT_MS
+    : SHORT_ATTEMPT_TIMEOUT_MS;
+}
 
 // Diagnostics are structural metadata only: never provider text or content.
 function invalidResponse(stage, detail = {}) {
@@ -272,7 +279,7 @@ async function callGemini({ prompt, kind, signal, env }) {
     contents: prompt,
     config: {
       abortSignal: signal,
-      httpOptions: { timeout: PER_ATTEMPT_TIMEOUT_MS, retryOptions: { attempts: 1 } },
+      httpOptions: { timeout: providerTimeout(kind), retryOptions: { attempts: 1 } },
       responseMimeType: 'application/json',
       responseSchema: kind === 'summary' ? summarySchema
         : kind === 'translation' ? translationSchema
@@ -306,7 +313,7 @@ async function callGroq({ prompt, kind, signal, env }) {
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, PER_ATTEMPT_TIMEOUT_MS);
+  }, providerTimeout(kind));
 
   try {
     const response = await fetch(GROQ_URL, {
@@ -405,6 +412,7 @@ async function generateStructured({ prompt, kind, signal, env = process.env }) {
 module.exports = {
   resolveProvider,
   generateStructured,
+  providerTimeout,
   groqNodeSchema,
   groqSummarySchema,
   groqSkillDiscoverySchema,

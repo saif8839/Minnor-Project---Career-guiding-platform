@@ -4,7 +4,7 @@ const { once } = require('node:events');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const { getDatabaseUri } = require('../config/database');
-const { requestAI, AIRequestError } = require('../utils/aiRequest');
+const { requestAI, AIRequestError, AI_REQUEST_DEADLINE_MS } = require('../utils/aiRequest');
 const { validateSuggestions, validateReport } = require('../utils/aiOutput');
 
 const realFetch = global.fetch;
@@ -26,7 +26,7 @@ genai.GoogleGenAI = class FakeGoogleGenAI {
   }
 };
 
-const { resolveProvider, generateStructured } = require('../utils/aiProvider');
+const { resolveProvider, generateStructured, providerTimeout } = require('../utils/aiProvider');
 const ai = require('../utils/ai');
 const { createApp } = require('../app');
 const Node = require('../models/Node');
@@ -267,6 +267,12 @@ test('Gemini remains available when explicitly configured and does not call Groq
   ]);
   assert.deepEqual(report, summaryReply());
   assert.equal(geminiCalls[1].model, 'gemini-custom');
+});
+
+test('provider timeouts are operation-specific and fit inside the backend deadline', () => {
+  for (const kind of ['search', 'expansion', 'skillDiscovery']) assert.equal(providerTimeout(kind), 10000);
+  for (const kind of ['summary', 'translation']) assert.equal(providerTimeout(kind), 25000);
+  assert.ok(providerTimeout('translation') < AI_REQUEST_DEADLINE_MS);
 });
 
 test('an unsupported provider or missing configured key never falls back to another provider', async () => {

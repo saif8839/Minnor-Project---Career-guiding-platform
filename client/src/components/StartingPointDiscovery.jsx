@@ -10,8 +10,8 @@ import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import { CategoryBadge, CategoryIcon } from './Category';
-import { categoryLabel } from '../utils/categoryLabel';
 import { aiErrorDetail } from '../utils/aiErrors';
+import { startingPointContext } from '../utils/startingPoint';
 import {
   fetchInterests, fetchStartingPoints, selectCategory, selectInterest, setAiQuery,
   STARTING_CATEGORIES,
@@ -35,9 +35,10 @@ function StartingCard({ item, onStart }) {
         <CategoryBadge category={item.category} />
       </div>
       <strong>{item.label}</strong>
-      <p className="starting-card__context">
-        {item.parent ? `${item.parent.label} · ${categoryLabel(item.parent.category)}` : 'Top level'}
-      </p>
+      <p className="starting-card__context">{startingPointContext(item)}</p>
+      {item.matchedTerms?.length > 0 && (
+        <p className="starting-card__matched">Matched: {item.matchedTerms.join(', ')}</p>
+      )}
       {item.description && <p className="starting-card__description">{item.description}</p>}
       <Button variant="secondary" size="sm" onClick={() => onStart(item)}>
         Start here <ArrowRight size={14} aria-hidden="true" />

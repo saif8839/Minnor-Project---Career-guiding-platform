@@ -111,6 +111,28 @@ test('interest browsing maps stored labels and tags without fabricating relation
   assert.equal(response.body.items.some(item => item.label === 'React'), false);
 });
 
+test('interest matching uses word boundaries and weighted fields', async (t) => {
+  const call = await api(t);
+  const science = await node('Science', 'stream', null);
+  await node('Art Gallery', 'branch', science._id);
+  await node('History', 'subject', science._id, { description: 'art history and culture' });
+  await node('Earth Science', 'subject', science._id, { description: 'earth processes' });
+  await node('Training Program', 'branch', science._id, { description: 'training for students' });
+
+  let response = await call('/explore?interest=creative&limit=20');
+  assert.equal(response.status, 200);
+  const creative = response.body.items;
+  assert.equal(creative.some(item => item.label === 'Earth Science'), false, 'art must not match inside earth');
+  assert.ok(creative.some(item => item.label === 'Art Gallery'));
+  assert.ok(creative.some(item => item.label === 'History'));
+  assert.ok(creative.findIndex(item => item.label === 'Art Gallery') <
+    creative.findIndex(item => item.label === 'History'), 'label matches rank above description matches');
+  assert.deepEqual(creative.find(item => item.label === 'History').matchedTerms, ['art']);
+
+  response = await call('/explore?interest=technology&limit=20');
+  assert.equal(response.body.items.some(item => item.label === 'Training Program'), false, 'AI must not match inside training');
+});
+
 test('pagination is bounded and stable and duplicate labels carry parent context', async (t) => {
   const call = await api(t);
   await seed();

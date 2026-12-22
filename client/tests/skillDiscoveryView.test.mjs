@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { coverageLabel, groupByCoverage, isVerifiedStoredRelationship } from '../src/utils/skillDiscovery.js';
 
 const item = (id, level, matched, total = 3) => ({ id, coverage: { level, matched, total } });
@@ -14,6 +15,12 @@ test('verified relationship badges require an actual stored link', () => {
   assert.equal(isVerifiedStoredRelationship({ relationship: 'stored-link' }), true);
   assert.equal(isVerifiedStoredRelationship({ relationship: 'label-only' }), false);
   assert.equal(isVerifiedStoredRelationship(null), false);
+});
+
+test('coverage group titles do not skip heading levels', () => {
+  const source = fs.readFileSync(new URL('../src/components/SkillDiscoveryPanel.jsx', import.meta.url), 'utf8');
+  assert.equal(source.includes('<h5'), false);
+  assert.ok(source.includes('<h4 className="coverage-group__title">'));
 });
 
 test('results group into strong, combined and partial matches in that order', () => {

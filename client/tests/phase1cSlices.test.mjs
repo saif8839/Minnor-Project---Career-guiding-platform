@@ -12,6 +12,7 @@ import treeReducer, {
 import summaryReducer, {
   clearSummary,
   fetchSummary,
+  fetchSummaryById,
   fetchSummaryTranslation,
   setReportLanguage,
 } from '../src/store/slices/summarySlice.js';
@@ -328,6 +329,49 @@ test('summary language switch never calls AI on its own and keeps English when t
   summary = store.getState().summary;
   assert.equal(summary.language, 'en');
   assert.equal(summary.translation.data, null);
+});
+
+test('report ID navigation restores stored content and cached Hindi without AI', async () => {
+  const store = makeStore();
+  const calls = [];
+  axiosInstance.defaults.adapter = async (config) => {
+    calls.push({ method: String(config.method).toLowerCase(), url: config.url });
+    if (config.url === '/summary/s1') {
+      return respond(config, {
+        summaryId: 's1',
+        contentVersion: 1,
+        pathLabel: 'A → B',
+        fallback: null,
+        path: [{ _id: 'a', label: 'A', category: 'job' }, { _id: 'b', label: 'B', category: 'skill' }],
+        essentialSkills: { technicalSkills: ['x'], transferableSkills: ['y'], learningPriorities: ['z'] },
+        roadmap: [],
+        careerSummary: { overview: 'o', nextActions: ['n'], alternativeDirections: [] },
+        estimatedTimeline: '4 वर्ष',
+        translations: [{
+          language: 'hi', contentVersion: 1, estimatedTimeline: '4 वर्ष',
+          essentialSkills: {}, roadmap: [], careerSummary: {},
+        }],
+      });
+    }
+    if (config.url === '/summary/missing') {
+      throw httpError(config, 404, { error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+    }
+    throw new Error(`Unexpected request: ${config.url}`);
+  };
+  let result = await store.dispatch(fetchSummaryById('s1'));
+  assert.equal(result.type, 'summary/fetchById/fulfilled');
+  let summary = store.getState().summary;
+  assert.equal(summary.data.summaryId, 's1');
+  assert.deepEqual(summary.reportPath.map(node => node._id), ['a', 'b']);
+  assert.deepEqual(summary.requestedNodeIds, ['a', 'b']);
+  assert.equal(summary.translation.data.estimatedTimeline, '4 वर्ष');
+  assert.equal(summary.language, 'en');
+  store.dispatch(setReportLanguage('hi'));
+  assert.equal(calls.length, 1, 'cached Hindi needs no additional request');
+
+  await store.dispatch(fetchSummaryById('missing'));
+  summary = store.getState().summary;
+  assert.equal(summary.errorCode, 'SUMMARY_NOT_FOUND');
 });
 
 test('a roadmap keeps its submitted steps and readable fallback when a retry fails', async () => {

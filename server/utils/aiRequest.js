@@ -19,6 +19,7 @@ class AIRequestError extends Error {
 }
 
 const BILLING_PATTERN = /billing|payment required|paid tier|free tier|free-tier|insufficient[_ ]quota|spend limit|credit balance|upgrade to/i;
+const AI_REQUEST_DEADLINE_MS = 30000;
 
 function isBillingError(error) {
   if (error?.billing === true) return true;
@@ -29,7 +30,7 @@ function isBillingError(error) {
 }
 
 // One deadline covers all attempts and retry delays, independent of SDK retries.
-async function requestAI(generate, { timeoutMs = 30000, retryDelayMs = 1000 } = {}) {
+async function requestAI(generate, { timeoutMs = AI_REQUEST_DEADLINE_MS, retryDelayMs = 1000 } = {}) {
   const controller = new AbortController();
   let timer;
   const deadline = new Promise((_, reject) => {
@@ -78,4 +79,4 @@ async function requestAI(generate, { timeoutMs = 30000, retryDelayMs = 1000 } = 
   }
 }
 
-module.exports = { requestAI, AIRequestError, isBillingError };
+module.exports = { requestAI, AIRequestError, isBillingError, AI_REQUEST_DEADLINE_MS };

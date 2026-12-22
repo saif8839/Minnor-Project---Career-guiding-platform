@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   ArrowLeft, ArrowRight, BookOpen, Building2, CheckCircle2, ChevronDown, ChevronUp,
@@ -7,7 +7,7 @@ import {
   ShieldAlert, Sparkles, Target, Users, Wrench,
 } from 'lucide-react';
 import {
-  clearSummary, fetchSummary, fetchSummaryTranslation, setReportLanguage,
+  clearSummary, fetchSummary, fetchSummaryById, fetchSummaryTranslation, LAST_SUMMARY_KEY, setReportLanguage,
 } from '../store/slices/summarySlice';
 import { resetTree } from '../store/slices/treeSlice';
 import PathSteps from '../components/PathSteps';
@@ -148,13 +148,63 @@ function RoadmapPanel({ roadmap, copy }) {
 export default function Summary() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { id } = useParams();
   const {
-    data, loading, error, requestedNodeIds, reportPath, language, translation,
+    data, loading, error, errorCode, requestedNodeIds, reportPath, language, translation,
   } = useSelector(s => s.summary);
   const [activeTab, setActiveTab] = useState('summary');
   const [pathOpen, setPathOpen] = useState(false);
   const tabRefs = useRef({});
-  const retry = () => dispatch(fetchSummary({ nodeIds: requestedNodeIds }));
+  const requestedReport = useRef(null);
+  const retry = () => (id
+    ? dispatch(fetchSummaryById(id))
+    : dispatch(fetchSummary({ nodeIds: requestedNodeIds })));
+
+  // Direct report navigation loads stored content only; it never regenerates.
+  useEffect(() => {
+    if (!id || requestedReport.current === id) return;
+    if (String(data?.summaryId) === id) {
+      requestedReport.current = id;
+      return;
+    }
+    requestedReport.current = id;
+    dispatch(fetchSummaryById(id));
+  }, [id, data?.summaryId, dispatch]);
+
+  // Keep the report ID in the URL so refresh and sharing restore the report.
+  useEffect(() => {
+    if (!id && data?.summaryId) navigate(`/summary/${data.summaryId}`, { replace: true });
+  }, [id, data?.summaryId, navigate]);
+
+  // My Path compatibility: restore the last report when no report is in memory.
+  useEffect(() => {
+    if (id || data || loading) return;
+    let last = null;
+    try {
+      last = localStorage.getItem(LAST_SUMMARY_KEY);
+    } catch {
+      // Storage may be unavailable; the empty state remains usable.
+    }
+    if (last) navigate(`/summary/${last}`, { replace: true });
+  }, [id, data, loading, navigate]);
+
+  useEffect(() => {
+    if (!data?.summaryId) return;
+    try {
+      localStorage.setItem(LAST_SUMMARY_KEY, data.summaryId);
+    } catch {
+      // Storage failures do not affect the open report.
+    }
+  }, [data?.summaryId]);
+
+  useEffect(() => {
+    if (!id || errorCode !== 'SUMMARY_NOT_FOUND') return;
+    try {
+      localStorage.removeItem(LAST_SUMMARY_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [id, errorCode]);
 
   const cachedTranslation = translation.data &&
     String(translation.summaryId) === String(data?.summaryId) ? translation.data : null;
@@ -206,7 +256,7 @@ export default function Summary() {
 
         {!loading && !data && (error ? (
           <ErrorState title="Your report couldn’t be generated" description={error}
-            action={requestedNodeIds?.length > 0 && <Button onClick={retry}>Retry summary</Button>} />
+            action={(id || requestedNodeIds?.length > 0) && <Button onClick={retry}>Retry summary</Button>} />
         ) : (
           <EmptyState icon={Route} title="Your roadmap starts in the explorer"
             description="Choose a pathway, then select Generate summary to see your report here."

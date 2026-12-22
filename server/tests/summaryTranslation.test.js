@@ -14,7 +14,8 @@ let translationCalls = 0;
 let translationImpl;
 ai.generateSearchNodes = async () => [];
 ai.generateChildNodes = async () => [];
-ai.generatePathSummary = async () => { summaryCalls++; return englishReport(); };
+let summaryImpl = async () => englishReport();
+ai.generatePathSummary = async () => { summaryCalls++; return summaryImpl(); };
 ai.generateReportTranslation = async (report, language) => {
   translationCalls++;
   return translationImpl(report, language);
@@ -297,6 +298,72 @@ test('changing stored report content bumps the version and clears translations',
   saved = await Summary.findById(doc._id).lean();
   assert.equal(saved.contentVersion, 2);
   assert.equal(saved.translations.length, 1);
+});
+
+test('stored reports are retrievable by ID with owner and guest rules', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  const owner = await User.create({
+    name: 'Report Owner', email: 'report-owner@example.test', password: 'Fixture123', role: 'student',
+  });
+  const other = await User.create({
+    name: 'Other Reader', email: 'other-reader@example.test', password: 'Fixture123', role: 'student',
+  });
+  const ownerToken = jwt.sign({ id: owner.id }, process.env.JWT_SECRET);
+  const otherToken = jwt.sign({ id: other.id }, process.env.JWT_SECRET);
+  const expiredToken = jwt.sign({ id: owner.id }, process.env.JWT_SECRET, { expiresIn: -1 });
+
+  let response = await call('/summary', {
+    body: { nodeIds: [root.id, child.id] },
+    headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  const summaryId = response.body.summaryId;
+  await call(`/summary/${summaryId}/translate`, {
+    body: { language: 'hi' }, headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  const summaryCallsAfter = summaryCalls;
+  const translationCallsAfter = translationCalls;
+
+  response = await call(`/summary/${summaryId}`, { headers: { Authorization: `Bearer ${ownerToken}` } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.summaryId, summaryId);
+  assert.deepEqual(response.body.path.map(node => node.label), ['Translation Class', 'Translation Stream']);
+  assert.equal(response.body.fallback, null);
+  assert.equal(response.body.legacyFormat, false);
+  assert.equal(response.body.translations.length, 1);
+  assert.equal(response.body.translations[0].language, 'hi');
+  assert.equal(response.body.translations[0].contentVersion, 1);
+  assert.equal(response.body.estimatedTimeline, englishReport().estimatedTimeline);
+  assert.equal(response.body.translations[0].estimatedTimeline, hindiReport().estimatedTimeline);
+
+  response = await call(`/summary/${summaryId}`);
+  assert.equal(response.status, 404);
+  response = await call(`/summary/${summaryId}`, { headers: { Authorization: `Bearer ${otherToken}` } });
+  assert.equal(response.status, 404);
+  response = await call(`/summary/${summaryId}`, { headers: { Authorization: `Bearer ${expiredToken}` } });
+  assert.equal(response.status, 401);
+  response = await call('/summary/not-an-id');
+  assert.equal(response.status, 400);
+  response = await call(`/summary/${new mongoose.Types.ObjectId()}`);
+  assert.equal(response.status, 404);
+  assert.equal(summaryCalls, summaryCallsAfter);
+  assert.equal(translationCalls, translationCallsAfter);
+
+  // Guest reports keep capability access without an account.
+  response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const guestId = response.body.summaryId;
+  response = await call(`/summary/${guestId}`);
+  assert.equal(response.status, 200);
+  assert.equal(response.body.summaryId, guestId);
+
+  // Fallback status is stored and returned by direct access.
+  summaryImpl = async () => { throw new AIRequestError('AI_UNAVAILABLE'); };
+  response = await call('/summary', { body: { nodeIds: [root.id] } });
+  summaryImpl = async () => englishReport();
+  assert.equal(response.body.fallback, 'AI_UNAVAILABLE');
+  response = await call(`/summary/${response.body.summaryId}`);
+  assert.equal(response.status, 200);
+  assert.equal(response.body.fallback, 'AI_UNAVAILABLE');
 });
 
 test('translation requests share the existing AI quota and cache hits do not consume it', async (t) => {
