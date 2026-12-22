@@ -229,6 +229,21 @@ test('Groq is used when configured, with strict structured outputs and no Gemini
   assert.deepEqual(discoveryBody.response_format.json_schema.schema.required, ['storedMatches', 'newCareers']);
   assert.equal(discoveryBody.response_format.json_schema.schema.additionalProperties, false);
   assert.equal(discoveryBody.response_format.json_schema.schema.properties.newCareers.items.additionalProperties, false);
+
+  groqHandler = async () => groqReply({ translations: [{ id: '0', text: 'हिन्दी' }] });
+  await ai.generateReportTranslation({
+    essentialSkills: { technicalSkills: ['React'], transferableSkills: [], learningPriorities: [] },
+    roadmap: [],
+    careerSummary: { overview: 'Study.', nextActions: [], alternativeDirections: [] },
+    estimatedTimeline: '1 year',
+  }, 'hi');
+  const translationBody = requestBody(fetchCalls[3]);
+  assert.equal(translationBody.response_format.json_schema.name, 'career_path_translation');
+  assert.equal(translationBody.response_format.json_schema.strict, true);
+  assert.deepEqual(translationBody.response_format.json_schema.schema.required, ['translations']);
+  assert.equal(translationBody.response_format.json_schema.schema.additionalProperties, false);
+  assert.equal(translationBody.response_format.json_schema.schema.properties.translations.items.type, 'string');
+  assert.equal(translationBody.max_completion_tokens, 8192);
   assert.equal(geminiCalls.length, 0);
 });
 

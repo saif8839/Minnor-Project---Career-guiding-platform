@@ -155,6 +155,18 @@ const skillDiscoverySpec = {
   required: ['storedMatches', 'newCareers'],
 };
 
+const translationSpec = {
+  type: 'object',
+  properties: {
+    translations: {
+      type: 'array',
+      description: 'One translated string for every supplied string, in the same order.',
+      items: { type: 'string' },
+    },
+  },
+  required: ['translations'],
+};
+
 function geminiSchema(spec) {
   if (spec.type === 'array') {
     return { type: Type.ARRAY, items: geminiSchema(spec.items), ...(spec.description && { description: spec.description }) };
@@ -188,6 +200,7 @@ function groqSchema(spec) {
 
 const summarySchema = geminiSchema(summarySpec);
 const skillDiscoverySchema = geminiSchema(skillDiscoverySpec);
+const translationSchema = geminiSchema(translationSpec);
 
 // Groq strict Structured Outputs require every property to be required and every
 // object to set additionalProperties: false. The node list is wrapped in an object.
@@ -224,6 +237,7 @@ const groqNodeSchema = {
 
 const groqSummarySchema = groqSchema(summarySpec);
 const groqSkillDiscoverySchema = groqSchema(skillDiscoverySpec);
+const groqTranslationSchema = groqSchema(translationSpec);
 
 function resolveProvider(env = process.env) {
   const configured = typeof env.AI_PROVIDER === 'string' ? env.AI_PROVIDER.trim().toLowerCase() : '';
@@ -254,7 +268,8 @@ async function callGemini({ prompt, kind, signal, env }) {
       httpOptions: { timeout: PER_ATTEMPT_TIMEOUT_MS, retryOptions: { attempts: 1 } },
       responseMimeType: 'application/json',
       responseSchema: kind === 'summary' ? summarySchema
-        : kind === 'skillDiscovery' ? skillDiscoverySchema : nodeSchema,
+        : kind === 'translation' ? translationSchema
+          : kind === 'skillDiscovery' ? skillDiscoverySchema : nodeSchema,
     },
   });
   try {
@@ -292,6 +307,7 @@ async function callGroq({ prompt, kind, signal, env }) {
       },
       body: JSON.stringify({
         model,
+        ...(kind === 'translation' && { max_completion_tokens: 8192 }),
         messages: [
           { role: 'system', content: 'You are a career counseling assistant. Return only the requested JSON.' },
           { role: 'user', content: prompt },
@@ -300,10 +316,12 @@ async function callGroq({ prompt, kind, signal, env }) {
           type: 'json_schema',
           json_schema: {
             name: kind === 'summary' ? 'career_path_summary'
-              : kind === 'skillDiscovery' ? 'skill_discovery' : 'career_nodes',
+              : kind === 'translation' ? 'career_path_translation'
+                : kind === 'skillDiscovery' ? 'skill_discovery' : 'career_nodes',
             strict: true,
             schema: kind === 'summary' ? groqSummarySchema
-              : kind === 'skillDiscovery' ? groqSkillDiscoverySchema : groqNodeSchema,
+              : kind === 'translation' ? groqTranslationSchema
+                : kind === 'skillDiscovery' ? groqSkillDiscoverySchema : groqNodeSchema,
           },
         },
       }),
@@ -342,7 +360,7 @@ async function callGroq({ prompt, kind, signal, env }) {
     } catch {
       throw new AIRequestError('AI_INVALID_RESPONSE');
     }
-    if (kind === 'summary' || kind === 'skillDiscovery') return parsed;
+    if (kind === 'summary' || kind === 'translation' || kind === 'skillDiscovery') return parsed;
     if (Array.isArray(parsed?.nodes)) return parsed.nodes;
     return parsed;
   } catch (error) {
@@ -370,4 +388,5 @@ module.exports = {
   groqNodeSchema,
   groqSummarySchema,
   groqSkillDiscoverySchema,
+  groqTranslationSchema,
 };

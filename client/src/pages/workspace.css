@@ -76,6 +76,22 @@
 .report-estimate > p + p { font-family: var(--font-display); font-size: min(1.16rem, 7vw); font-weight: 500; line-height: 1.4; margin-top: .55rem; color: var(--workspace-pearl); }
 .report-source { margin-bottom: 1rem; }
 .report-source { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.report-language { display: inline-flex; gap: .2rem; margin-left: auto; padding: .2rem; border: 1px solid var(--color-border-strong); border-radius: .55rem; background: var(--color-surface); }
+.report-language button { min-height: 2rem; padding: .25rem .6rem; border-radius: .4rem; color: var(--color-text-secondary); font-size: .75rem; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.report-language button[aria-pressed=true] { background: var(--color-crimson-deep); color: #fff; }
+.report-language button:hover { color: var(--workspace-pearl); }
+.report-language button:focus-visible { outline: 2px solid var(--color-coral); outline-offset: 2px; }
+.report-translation-status { margin-bottom: 1rem; color: var(--color-text-secondary); font-size: .85rem; }
+.report-translation-detail { margin-top: .35rem; color: var(--color-text-muted); font-size: .76rem; }
+.report-content[lang="hi"], .report-estimate [lang="hi"], .report-path-panel [lang="hi"] {
+  font-family: "Inter Variable", "Nirmala UI", "Mangal", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.75; letter-spacing: normal;
+}
+.report-content[lang="hi"] h2, .report-content[lang="hi"] h3, .report-content[lang="hi"] h4,
+.report-content[lang="hi"] .report-tab, .report-content[lang="hi"] .report-roadmap-head {
+  letter-spacing: normal;
+}
+.report-content[lang="hi"] .report-overview { line-height: 1.9; }
 .report-source-note { margin: -.35rem 0 1rem; color: var(--color-text-secondary); font-size: .8rem; line-height: 1.5; }
 .report-path-toggle { display: none; }
 .report-path-panel .report-path-toggle { display: none; }

@@ -1,4 +1,5 @@
 const { AIRequestError } = require('./aiRequest');
+const { collectReportStrings, rebuildReport } = require('./reportTranslation');
 
 const transitions = {
   class: ['stream', 'subject', 'branch', 'job', 'skill'],
@@ -212,6 +213,41 @@ function validateSkillDiscovery(value, selectedSkills = [], candidates = []) {
   return { storedMatches, newCareers };
 }
 
+const IGNORED_ABBREVIATIONS = new Set(['e.g', 'i.e', 'etc', 'vs', 'approx']);
+
+function preservedTokens(value) {
+  const numbers = value.match(/\d+(?:[.,]\d+)*/g) ?? [];
+  const words = value.match(/\b[A-Za-z][A-Za-z0-9]*(?:[.&+#-][A-Za-z0-9]+)*\b/g) ?? [];
+  // Enforce numbers and substantive acronyms/degree names; short uppercase
+  // tokens such as AI or IT may legitimately appear transliterated in Hindi.
+  const terms = words.filter(word => word.length > 1 && !IGNORED_ABBREVIATIONS.has(word.toLowerCase()) &&
+    ((word === word.toUpperCase() && word.length >= 3) || /[.&+#0-9]/.test(word)));
+  return [...new Set([...numbers, ...terms])];
+}
+
+function pairText(source, translated) {
+  if (typeof source !== 'string' || typeof translated !== 'string') {
+    throw new AIRequestError('AI_INVALID_RESPONSE');
+  }
+  // Official acronyms, technical terms and numeric values must survive translation.
+  for (const token of preservedTokens(source)) {
+    if (!translated.includes(token)) throw new AIRequestError('AI_INVALID_RESPONSE');
+  }
+}
+
+function validateReportTranslation(value, source) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.translations)) {
+    throw new AIRequestError('AI_INVALID_RESPONSE');
+  }
+  const entries = collectReportStrings(source);
+  if (value.translations.length !== entries.length) throw new AIRequestError('AI_INVALID_RESPONSE');
+  const translations = value.translations.map(item => reportText(item, 8000));
+  entries.forEach((entry, index) => pairText(entry.value, translations[index]));
+  return validateReport(rebuildReport(source, entries,
+    new Map(entries.map((entry, index) => [entry.id, translations[index]]))));
+}
+
 module.exports = {
-  transitions, labelKey, validateSuggestions, validateReport, validateSkillDiscovery, plainText,
+  transitions, labelKey, validateSuggestions, validateReport, validateSkillDiscovery,
+  validateReportTranslation, plainText,
 };

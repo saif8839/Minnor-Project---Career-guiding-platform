@@ -12,6 +12,8 @@ import treeReducer, {
 import summaryReducer, {
   clearSummary,
   fetchSummary,
+  fetchSummaryTranslation,
+  setReportLanguage,
 } from '../src/store/slices/summarySlice.js';
 
 function makeStore() {
@@ -277,6 +279,52 @@ test('summary slice keeps fallback data, retry node ids and maps errors safely',
   assert.equal(summary.data, null);
   assert.equal(summary.error, null);
   assert.equal(summary.requestedNodeIds, null);
+});
+
+test('summary language switch never calls AI on its own and keeps English when translation fails', async () => {
+  const store = makeStore();
+  const calls = [];
+  let translationResponse;
+  axiosInstance.defaults.adapter = async (config) => {
+    calls.push({ method: String(config.method).toLowerCase(), url: config.url });
+    if (config.url === '/summary') {
+      return respond(config, { summaryId: 's1', contentVersion: 1, estimatedTimeline: '4 years' });
+    }
+    if (config.url === '/summary/s1/translate') {
+      if (translationResponse.error) throw httpError(config, translationResponse.error.status, translationResponse.error.data);
+      return respond(config, translationResponse);
+    }
+    throw new Error(`Unexpected request: ${config.url}`);
+  };
+  await store.dispatch(fetchSummary({ nodeIds: ['a'] }));
+  const translationCalls = () => calls.filter(call => call.url.includes('/translate')).length;
+
+  store.dispatch(setReportLanguage('hi'));
+  assert.equal(store.getState().summary.language, 'hi');
+  assert.equal(translationCalls(), 0);
+
+  translationResponse = { error: { status: 503, data: { error: 'Hindi translation is unavailable right now.', code: 'AI_UNAVAILABLE' } } };
+  await store.dispatch(fetchSummaryTranslation({ summaryId: 's1', language: 'hi' }));
+  let summary = store.getState().summary;
+  assert.equal(summary.translation.error, 'Hindi translation is unavailable right now.');
+  assert.equal(summary.translation.code, 'AI_UNAVAILABLE');
+  assert.equal(summary.data.summaryId, 's1', 'English report is preserved');
+  assert.equal(translationCalls(), 1);
+
+  translationResponse = {
+    summaryId: 's1', contentVersion: 1, language: 'hi', cached: false,
+    estimatedTimeline: '4 वर्ष', essentialSkills: {}, roadmap: [], careerSummary: {},
+  };
+  await store.dispatch(fetchSummaryTranslation({ summaryId: 's1', language: 'hi' }));
+  summary = store.getState().summary;
+  assert.equal(summary.translation.data.estimatedTimeline, '4 वर्ष');
+  assert.equal(summary.translation.error, null);
+  assert.equal(translationCalls(), 2);
+
+  store.dispatch(clearSummary());
+  summary = store.getState().summary;
+  assert.equal(summary.language, 'en');
+  assert.equal(summary.translation.data, null);
 });
 
 test('a roadmap keeps its submitted steps and readable fallback when a retry fails', async () => {

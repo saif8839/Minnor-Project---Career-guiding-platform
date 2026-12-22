@@ -124,6 +124,7 @@ test('summary HTTP smoke: a connected search-started path keeps its response sha
       }],
       careerSummary: { overview: 'Practice.', nextActions: ['Reflect.'], alternativeDirections: ['Teaching'] },
       estimatedTimeline: '2 years',
+      contentVersion: 1,
     });
     const saved = await Summary.findById(summaryId);
     assert.deepEqual(saved.nodePath.map(String), [child.id, leaf.id]);

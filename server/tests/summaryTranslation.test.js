@@ -1,0 +1,316 @@
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const { getDatabaseUri } = require('../config/database');
+const { AIRequestError } = require('../utils/aiRequest');
+
+// Never load .env or call a provider: replace AI functions before loading routes.
+const ai = require('../utils/ai');
+let summaryCalls = 0;
+let translationCalls = 0;
+let translationImpl;
+ai.generateSearchNodes = async () => [];
+ai.generateChildNodes = async () => [];
+ai.generatePathSummary = async () => { summaryCalls++; return englishReport(); };
+ai.generateReportTranslation = async (report, language) => {
+  translationCalls++;
+  return translationImpl(report, language);
+};
+
+const { createApp } = require('../app');
+const Node = require('../models/Node');
+const Summary = require('../models/Summary');
+const User = require('../models/User');
+const { collectReportStrings } = require('../utils/reportTranslation');
+
+function englishReport() {
+  return {
+    essentialSkills: {
+      technicalSkills: ['React', 'Testing'],
+      transferableSkills: ['Communication'],
+      learningPriorities: ['Build 2 projects'],
+    },
+    roadmap: [{
+      title: 'B.Tech CSE', stage: 'Education', milestones: ['Complete 4 years'],
+      institutions: ['Public university'], entranceExams: ['JEE'], eligibility: ['50% marks'],
+      qualifications: ['B.Tech'], verificationNotes: ['Verify fees'],
+    }],
+    careerSummary: {
+      overview: 'Study for 4 years.',
+      nextActions: ['Build 2 projects'],
+      alternativeDirections: ['Data Science'],
+    },
+    estimatedTimeline: '4 years',
+  };
+}
+
+function hindiReport() {
+  return {
+    essentialSkills: {
+      technicalSkills: ['React', 'परीक्षण'],
+      transferableSkills: ['संवाद'],
+      learningPriorities: ['2 प्रोजेक्ट बनाएँ'],
+    },
+    roadmap: [{
+      title: 'B.Tech CSE', stage: 'शिक्षा', milestones: ['4 वर्ष पूरे करें'],
+      institutions: ['सार्वजनिक विश्वविद्यालय'], entranceExams: ['JEE'], eligibility: ['50% अंक'],
+      qualifications: ['B.Tech'], verificationNotes: ['शुल्क सत्यापित करें'],
+    }],
+    careerSummary: {
+      overview: '4 वर्ष अध्ययन करें।',
+      nextActions: ['2 प्रोजेक्ट बनाएँ'],
+      alternativeDirections: ['डेटा साइंस'],
+    },
+    estimatedTimeline: '4 वर्ष',
+  };
+}
+
+async function node(label, category, parentId = null) {
+  return Node.create({
+    label, category, description: `${label} description`, icon: '📌', tags: [label], parentId,
+  });
+}
+
+function translationsFor(source = englishReport(), target = hindiReport()) {
+  const sourceEntries = collectReportStrings(source);
+  const targetEntries = collectReportStrings(target);
+  assert.equal(sourceEntries.length, targetEntries.length);
+  return { translations: targetEntries.map(entry => entry.value) };
+}
+
+function translationsWith(path, text) {
+  const entries = collectReportStrings(englishReport());
+  const translations = translationsFor().translations;
+  const index = entries.findIndex(entry => entry.path.join('.') === path);
+  assert.notEqual(index, -1);
+  translations[index] = text;
+  return { translations };
+}
+
+async function api(t, env = {}) {
+  const app = createApp({ NODE_ENV: 'test', AI_RATE_LIMIT: '1000', ...env });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  return async (path, { body, headers = {}, method } = {}) => {
+    const response = await fetch(base + path, {
+      method: method || (body === undefined ? 'GET' : 'POST'),
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  };
+}
+
+let mongo;
+before(async () => {
+  process.env.JWT_SECRET = 'isolated-translation-secret';
+  mongo = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1' } });
+  const testUri = getDatabaseUri({ NODE_ENV: 'test' }, { testUri: mongo.getUri('translation_test') });
+  await mongoose.connect(testUri);
+  await Promise.all([Node.init(), Summary.init(), User.init()]);
+});
+after(async () => {
+  await mongoose.disconnect();
+  if (mongo) await mongo.stop();
+});
+beforeEach(async () => {
+  await Promise.all([Node.deleteMany({}), Summary.deleteMany({}), User.deleteMany({})]);
+  summaryCalls = 0;
+  translationCalls = 0;
+  translationImpl = async () => translationsFor();
+});
+
+async function path() {
+  const root = await node('Translation Class', 'class');
+  const child = await node('Translation Stream', 'stream', root._id);
+  return [root, child];
+}
+
+test('one explicit request translates the whole report and caches by report, version and language', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.contentVersion, 1);
+  const summaryId = response.body.summaryId;
+
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.cached, false);
+  assert.equal(response.body.language, 'hi');
+  assert.equal(response.body.contentVersion, 1);
+  assert.deepEqual(response.body.essentialSkills, hindiReport().essentialSkills);
+  assert.deepEqual(response.body.roadmap, hindiReport().roadmap);
+  assert.deepEqual(response.body.careerSummary, hindiReport().careerSummary);
+  assert.equal(response.body.estimatedTimeline, '4 वर्ष');
+  assert.equal(translationCalls, 1);
+  const savedAfterTranslation = await Summary.findById(summaryId).lean();
+  assert.deepEqual(savedAfterTranslation.essentialSkills, englishReport().essentialSkills);
+  assert.deepEqual(savedAfterTranslation.roadmap, englishReport().roadmap);
+  assert.deepEqual(savedAfterTranslation.careerSummary, englishReport().careerSummary);
+  assert.equal(savedAfterTranslation.estimatedTimeline, englishReport().estimatedTimeline);
+
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.cached, true);
+  assert.equal(translationCalls, 1);
+  assert.equal((await Summary.findById(summaryId)).translations.length, 1);
+
+  // A new content version invalidates the cached translation.
+  await Summary.updateOne({ _id: summaryId }, { $set: { contentVersion: 2 } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.cached, false);
+  assert.equal(response.body.contentVersion, 2);
+  assert.equal(translationCalls, 2);
+  assert.equal((await Summary.findById(summaryId)).translations.length, 2);
+
+  // Unsupported language, malformed ID and a missing report never call AI.
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'en' } });
+  assert.equal(response.status, 400);
+  assert.equal(response.body.code, 'UNSUPPORTED_LANGUAGE');
+  response = await call('/summary/not-an-id/translate', { body: { language: 'hi' } });
+  assert.equal(response.status, 400);
+  response = await call(`/summary/${new mongoose.Types.ObjectId()}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 404);
+  assert.equal(translationCalls, 2);
+});
+
+test('owned reports require their owner while guest reports remain accessible', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  const owner = await User.create({
+    name: 'Translation Owner', email: 'translation@example.test', password: 'Fixture123', role: 'student',
+  });
+  const other = await User.create({
+    name: 'Other User', email: 'other@example.test', password: 'Fixture123', role: 'student',
+  });
+  const ownerToken = jwt.sign({ id: owner.id }, process.env.JWT_SECRET);
+  const otherToken = jwt.sign({ id: other.id }, process.env.JWT_SECRET);
+  let response = await call('/summary', {
+    body: { nodeIds: [root.id, child.id] },
+    headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  assert.equal(response.status, 200);
+  const ownedId = response.body.summaryId;
+
+  response = await call(`/summary/${ownedId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 404);
+  response = await call(`/summary/${ownedId}/translate`, {
+    body: { language: 'hi' }, headers: { Authorization: `Bearer ${otherToken}` },
+  });
+  assert.equal(response.status, 404);
+  response = await call(`/summary/${ownedId}/translate`, {
+    body: { language: 'hi' }, headers: { Authorization: 'Bearer invalid' },
+  });
+  assert.equal(response.status, 401);
+  assert.equal(translationCalls, 0);
+  response = await call(`/summary/${ownedId}/translate`, {
+    body: { language: 'hi' }, headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(translationCalls, 1);
+
+  // Even with a cached Hindi translation, another user cannot read it.
+  response = await call(`/summary/${ownedId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 404);
+  response = await call(`/summary/${ownedId}/translate`, {
+    body: { language: 'hi' }, headers: { Authorization: `Bearer ${otherToken}` },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(translationCalls, 1);
+
+  // A guest report is a capability URL and needs no account.
+  response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const guestId = response.body.summaryId;
+  response = await call(`/summary/${guestId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 200);
+  assert.equal(translationCalls, 2);
+});
+
+test('invalid or failed translations are never persisted and can be retried', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const summaryId = response.body.summaryId;
+
+  translationImpl = async () => { throw new AIRequestError('AI_RATE_LIMITED'); };
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 503);
+  assert.equal(response.body.code, 'AI_RATE_LIMITED');
+  assert.equal((await Summary.findById(summaryId)).translations.length, 0);
+
+  translationImpl = async () => translationsWith('estimatedTimeline', '5 वर्ष');
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 502);
+  assert.equal(response.body.code, 'AI_INVALID_RESPONSE');
+  assert.equal((await Summary.findById(summaryId)).translations.length, 0);
+
+  translationImpl = async () => translationsWith('roadmap.0.entranceExams.0', 'इंजीनियरिंग प्रवेश परीक्षा');
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 502);
+  assert.equal((await Summary.findById(summaryId)).translations.length, 0);
+
+  translationImpl = async () => ({ translations: translationsFor().translations.slice(0, -1) });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 502);
+  assert.equal((await Summary.findById(summaryId)).translations.length, 0);
+
+  translationImpl = async () => translationsFor();
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.cached, false);
+  assert.equal(translationCalls, 5);
+  assert.equal((await Summary.findById(summaryId)).translations.length, 1);
+});
+
+test('changing stored report content bumps the version and clears translations', async () => {
+  const [root, child] = await path();
+  const doc = await Summary.create({
+    nodePath: [root._id, child._id],
+    pathLabel: 'Versioned report',
+    ...englishReport(),
+    translations: [{
+      language: 'hi', contentVersion: 1, ...hindiReport(), translatedAt: new Date(),
+    }],
+  });
+  await Summary.updateOne({ _id: doc._id }, { $set: { estimatedTimeline: '5 years' } });
+  let saved = await Summary.findById(doc._id).lean();
+  assert.equal(saved.contentVersion, 2);
+  assert.equal(saved.translations.length, 0);
+  assert.equal(saved.estimatedTimeline, '5 years');
+
+  // Adding a translation is not a report change and must not invalidate itself.
+  await Summary.updateOne({ _id: doc._id }, {
+    $push: {
+      translations: {
+        language: 'hi', contentVersion: 2, ...hindiReport(), translatedAt: new Date(),
+      },
+    },
+  });
+  saved = await Summary.findById(doc._id).lean();
+  assert.equal(saved.contentVersion, 2);
+  assert.equal(saved.translations.length, 1);
+});
+
+test('translation requests share the existing AI quota and cache hits do not consume it', async (t) => {
+  const setup = await api(t);
+  const call = await api(t, { AI_RATE_LIMIT: '1' });
+  const [root, child] = await path();
+  const first = await setup('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const second = await setup('/summary', { body: { nodeIds: [root.id, child.id] } });
+  let response = await call(`/summary/${first.body.summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 200);
+  response = await call(`/summary/${first.body.summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.cached, true);
+  response = await call(`/summary/${second.body.summaryId}/translate`, { body: { language: 'hi' } });
+  assert.equal(response.status, 429);
+  assert.equal(response.body.code, 'RATE_LIMITED');
+});

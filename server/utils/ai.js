@@ -1,12 +1,13 @@
 const { requestAI, AIRequestError } = require('./aiRequest');
 const { resolveProvider, generateStructured } = require('./aiProvider');
+const { collectReportStrings } = require('./reportTranslation');
 
 function logAIFailure({ provider, operation, error, durationMs }) {
   const code = error instanceof AIRequestError ? error.code : 'AI_UNAVAILABLE';
   const status = Number.isFinite(error?.providerStatus) ? error.providerStatus : null;
   const attempts = Number.isFinite(error?.attempts) ? error.attempts : 1;
   const safeProvider = provider === 'gemini' || provider === 'groq' ? provider : 'unknown';
-  const safeOperation = ['search', 'expansion', 'summary', 'skillDiscovery'].includes(operation) ? operation : 'unknown';
+  const safeOperation = ['search', 'expansion', 'summary', 'skillDiscovery', 'translation'].includes(operation) ? operation : 'unknown';
   // Only classification and timing are logged: never prompts, credentials or raw provider bodies.
   console.warn('[ai] request failed', JSON.stringify({
     event: 'ai_failure',
@@ -147,9 +148,39 @@ Rules:
   return callAIWithRetry(prompt, 'skillDiscovery');
 }
 
+/**
+ * Translate an existing validated report without adding or removing facts.
+ * Only the strings are sent back; the server rebuilds the original structure.
+ */
+async function generateReportTranslation(report, language) {
+  const target = language === 'hi' ? 'Hindi in Devanagari script' : language;
+  const entries = collectReportStrings(report);
+  const strings = entries.map(entry => `[${entry.id}] (${entry.path.join('.')}): ${entry.value}`).join('\n');
+  const prompt = `Translate all ${entries.length} numbered strings from one career report into ${target} for a student.
+
+Return JSON with exactly ${entries.length} strings, in the same order as the numbered list:
+{ "translations": ["<translation 0>", "<translation 1>", ...] }
+
+Do not stop after the skills section. Continue through every roadmap item, the career summary and the timeline.
+Do not add, remove, merge, split or reorder entries.
+
+Strings to translate:
+${strings}
+
+Rules:
+- Keep terminology consistent across the whole report.
+- Translate naturally and clearly for students, and keep each translation concise.
+- Preserve official institution names, exam acronyms, degrees, qualifications, technical terms, numbers and units exactly.
+- Do not add explanations, facts, skills, steps, institutions, exams or alternative directions.
+- Do not claim professional qualifications, licences or guaranteed eligibility. For regulated professions, licensing or registration must be verified with the relevant authority.
+- Use plain text only, never HTML.`;
+  return callAIWithRetry(prompt, 'translation');
+}
+
 module.exports = {
   generateSearchNodes,
   generateChildNodes,
   generatePathSummary,
   generateSkillCareers,
+  generateReportTranslation,
 };

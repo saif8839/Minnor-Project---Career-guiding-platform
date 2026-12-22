@@ -390,7 +390,7 @@ test('summary validates output, caches successes, keeps verified ownership and f
 
   let response = await call('/summary', { body: { nodeIds: [root.id, child.id], userId: new mongoose.Types.ObjectId().toString() } });
   assert.equal(response.status, 200);
-  assert.deepEqual(Object.keys(response.body).sort(), ['careerSummary', 'essentialSkills', 'estimatedTimeline', 'pathLabel', 'roadmap', 'summaryId']);
+  assert.deepEqual(Object.keys(response.body).sort(), ['careerSummary', 'contentVersion', 'essentialSkills', 'estimatedTimeline', 'pathLabel', 'roadmap', 'summaryId']);
   assert.equal(summaryCalls, 1);
   assert.deepEqual(receivedPath, ['Sum Class', 'Sum Stream']);
   assert.equal((await Summary.findById(response.body.summaryId)).userId, null);

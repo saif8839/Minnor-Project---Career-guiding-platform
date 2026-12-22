@@ -249,10 +249,16 @@ production.
 - `POST /api/summary` accepts `{ "nodeIds": [...] }`: 1–32 distinct, existing
   24-hex node IDs in parent-to-child order. Search can start a path at any node.
   Malformed or disconnected paths return 400; missing nodes return 404. The
-  success response still contains `pathLabel`, `careerOutcomes`, `advice`,
-  `estimatedTimeline` and `summaryId`. When AI is unavailable or its output is
-  invalid, the response keeps this shape and adds a safe `fallback` error code
-  while saving deterministic guidance.
+  success response contains `pathLabel`, `essentialSkills`, `roadmap`,
+  `careerSummary`, `estimatedTimeline`, `summaryId` and `contentVersion`. When
+  AI is unavailable or its output is invalid, the response keeps this shape and
+  adds a safe `fallback` error code while saving deterministic guidance.
+- `POST /api/summary/:id/translate` with `{ "language": "hi" }` returns a Hindi
+  version of the stored report. English remains the default. Translations are
+  cached by report ID, content version and language; changing a report's content
+  bumps its version and clears old translations. Guest reports remain
+  capability-accessible, owned reports require their owner, and cache hits do
+  not consume the AI quota.
 - `GET /api/search?q=...` searches stored nodes only and never calls AI.
   `POST /api/search/generate` with `{ "q": "..." }` is the explicit generation
   action (two or more characters); it uses stored matches first, generates only
@@ -293,7 +299,7 @@ production.
 | --- | --- | --- |
 | `API_RATE_LIMIT` | 180/minute | All `/api` routes |
 | `AUTH_RATE_LIMIT` | 40/15 minutes | Additional shared quota for `/api/auth` |
-| `AI_RATE_LIMIT` | 10/minute | Additional shared quota for explicit AI generation (`POST /api/search/generate` when fewer than three stored matches, `POST /api/nodes/:id/generate` when expansion is allowed, and `POST /api/summary`) |
+| `AI_RATE_LIMIT` | 10/minute | Additional shared quota for explicit AI generation (`POST /api/search/generate` when fewer than three stored matches, `POST /api/nodes/:id/generate` when expansion is allowed, `POST /api/summary`, and uncached `POST /api/summary/:id/translate`) |
 
 Override a quota with a positive integer in the server environment. Clients
 receive HTTP 429 with `Retry-After` and JSON `retryAfter` in seconds. Reading

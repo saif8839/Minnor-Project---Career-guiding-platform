@@ -1,8 +1,8 @@
 const router = require('express').Router();
 const Node = require('../models/Node');
 const Summary = require('../models/Summary');
-const { generatePathSummary } = require('../utils/ai');
-const { validateReport } = require('../utils/aiOutput');
+const { generatePathSummary, generateReportTranslation } = require('../utils/ai');
+const { validateReport, validateReportTranslation } = require('../utils/aiOutput');
 const { AIRequestError } = require('../utils/aiRequest');
 const { optionalAuth } = require('../middleware/authMiddleware');
 const { limitGeneration } = require('../middleware/rateLimits');
@@ -49,8 +49,69 @@ router.post('/', optionalAuth, async (req, res, next) => {
   });
   res.json({
     pathLabel, ...sections, ...(legacyFormat && { legacyFormat: true }),
-    summaryId: summary._id, ...(fallback && { fallback }),
+    summaryId: summary._id, contentVersion: summary.contentVersion ?? 1,
+    ...(fallback && { fallback }),
   });
+});
+
+const TRANSLATION_FIELDS = ['essentialSkills', 'roadmap', 'careerSummary', 'estimatedTimeline'];
+
+function translationPayload(report) {
+  const plain = typeof report?.toObject === 'function' ? report.toObject() : report ?? {};
+  return Object.fromEntries(TRANSLATION_FIELDS.map(field => [field, plain[field]]));
+}
+
+function storedTranslation(summary, language, contentVersion) {
+  return (summary?.translations ?? []).find(item =>
+    item.language === language && item.contentVersion === contentVersion);
+}
+
+// Translation reuses the stored report: same facts, same structure, one AI
+// request for the whole report. English remains the default and needs no call.
+router.post('/:id/translate', optionalAuth, async (req, res, next) => {
+  validateFields(req.body ?? {}, ['language']);
+  const { language } = req.body ?? {};
+  if (language !== 'hi') throw new ValidationError('Only Hindi translation is supported.', 'UNSUPPORTED_LANGUAGE');
+  if (!isObjectId(req.params.id)) throw new ValidationError('Invalid summary ID.', 'INVALID_OBJECT_ID');
+  const summary = await Summary.findById(req.params.id);
+  if (!summary) return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+  // Guest summaries remain capability-accessible; owned summaries require their owner.
+  if (summary.userId && String(summary.userId) !== String(req.user?._id)) {
+    return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+  }
+  const contentVersion = summary.contentVersion ?? 1;
+  const cached = storedTranslation(summary, language, contentVersion);
+  if (cached) {
+    return res.json({
+      summaryId: summary._id, contentVersion, language,
+      ...translationPayload(cached), cached: true,
+    });
+  }
+  Object.assign(res.locals, { summary, language, contentVersion });
+  return next();
+}, limitGeneration, async (req, res) => {
+  const { summary, language, contentVersion } = res.locals;
+  const source = translationPayload(summary);
+  const key = `translation:${summary._id}:${contentVersion}:${language}`;
+  const translated = await req.app.locals.generate(key, async () =>
+    validateReportTranslation(await generateReportTranslation(source, language), source));
+  const entry = { language, contentVersion, ...translated, translatedAt: new Date() };
+  const saved = await Summary.findOneAndUpdate(
+    { _id: summary._id, translations: { $not: { $elemMatch: { language, contentVersion } } } },
+    { $push: { translations: entry } },
+    { returnDocument: 'after' },
+  );
+  if (!saved) {
+    const current = await Summary.findById(summary._id);
+    const existing = storedTranslation(current, language, contentVersion);
+    if (existing) {
+      return res.json({
+        summaryId: summary._id, contentVersion, language,
+        ...translationPayload(existing), cached: true,
+      });
+    }
+  }
+  return res.json({ summaryId: summary._id, contentVersion, language, ...translated, cached: false });
 });
 
 const unique = values => [...new Set(values.filter(Boolean))];

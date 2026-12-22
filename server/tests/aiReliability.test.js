@@ -324,6 +324,22 @@ test('Gemini wrapper uses GEMINI_MODEL, validates JSON and never retries rejecte
   assert.match(request.contents, /guaranteed eligibility/i);
   assert.match(request.contents, /regulated professions/i);
 
+  providerCalls = [];
+  generateContent = async (value) => {
+    request = value;
+    return { text: JSON.stringify({ translations: [{ id: '0', text: 'हिन्दी' }] }) };
+  };
+  await ai.generateReportTranslation({
+    essentialSkills: { technicalSkills: ['React'], transferableSkills: [], learningPriorities: [] },
+    roadmap: [],
+    careerSummary: { overview: 'Study.', nextActions: [], alternativeDirections: [] },
+    estimatedTimeline: '1 year',
+  }, 'hi');
+  assert.equal(providerCalls.length, 1);
+  assert.equal(request.config.responseSchema.properties.translations.type, 'ARRAY');
+  assert.match(request.contents, /Devanagari/);
+  assert.match(request.contents, /exactly 3 strings/);
+
   delete process.env.GEMINI_MODEL;
   generateContent = async (value) => {
     request = value;

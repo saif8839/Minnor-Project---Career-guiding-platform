@@ -6,7 +6,9 @@ import {
   Clock3, Compass, FileText, GraduationCap, ListChecks, Route, RotateCcw,
   ShieldAlert, Sparkles, Target, Users, Wrench,
 } from 'lucide-react';
-import { clearSummary, fetchSummary } from '../store/slices/summarySlice';
+import {
+  clearSummary, fetchSummary, fetchSummaryTranslation, setReportLanguage,
+} from '../store/slices/summarySlice';
 import { resetTree } from '../store/slices/treeSlice';
 import PathSteps from '../components/PathSteps';
 import Alert from '../components/ui/Alert';
@@ -19,6 +21,7 @@ import { buttonClasses } from '../utils/buttonClasses';
 import { explorerPathForSummary } from '../utils/pathUrl';
 import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import { nextReportTab, REPORT_TABS } from '../utils/reportTabs';
+import { REPORT_LANGUAGES, reportCopy } from '../utils/reportLanguage';
 import './workspace.css';
 
 const TAB_ICONS = { summary: FileText, skills: Wrench, roadmap: Route };
@@ -33,20 +36,20 @@ function SkillGroup({ icon: Icon, title, items }) {
   );
 }
 
-function SummaryPanel({ report }) {
+function SummaryPanel({ report, copy }) {
   const summary = report.careerSummary ?? {};
   const overview = summary.overview ?? report.advice ?? '';
   const nextActions = summary.nextActions ?? [];
   const alternatives = summary.alternativeDirections ?? report.careerOutcomes ?? [];
   return (
     <article className="report-section" aria-labelledby="report-summary-heading">
-      <h2 id="report-summary-heading">Career summary</h2>
+      <h2 id="report-summary-heading">{copy.careerSummary}</h2>
       {overview
         ? <p className="report-overview">{overview}</p>
-        : <p className="report-empty-section">No summary text is available yet. Regenerate this report to add it.</p>}
+        : <p className="report-empty-section">{copy.noOverview}</p>}
       {nextActions.length > 0 && (
         <section className="report-subsection" aria-labelledby="report-actions-heading">
-          <h3 id="report-actions-heading"><ListChecks size={17} aria-hidden="true" /> Practical next actions</h3>
+          <h3 id="report-actions-heading"><ListChecks size={17} aria-hidden="true" /> {copy.nextActions}</h3>
           <ul className="report-list">
             {nextActions.map(action => <li key={action}><CheckCircle2 size={15} aria-hidden="true" />{action}</li>)}
           </ul>
@@ -54,7 +57,7 @@ function SummaryPanel({ report }) {
       )}
       {alternatives.length > 0 && (
         <section className="report-subsection" aria-labelledby="report-alternatives-heading">
-          <h3 id="report-alternatives-heading"><Compass size={17} aria-hidden="true" /> Alternative directions</h3>
+          <h3 id="report-alternatives-heading"><Compass size={17} aria-hidden="true" /> {copy.alternativeDirections}</h3>
           <ul className="report-list report-list--alternatives">
             {alternatives.map(direction => <li key={direction}><ArrowRight size={15} aria-hidden="true" />{direction}</li>)}
           </ul>
@@ -64,18 +67,18 @@ function SummaryPanel({ report }) {
   );
 }
 
-function SkillsPanel({ skills }) {
+function SkillsPanel({ skills, copy }) {
   const groups = [
-    { icon: Wrench, title: 'Technical skills', items: skills.technicalSkills ?? [] },
-    { icon: Users, title: 'Transferable skills', items: skills.transferableSkills ?? [] },
-    { icon: Target, title: 'Learning priorities', items: skills.learningPriorities ?? [] },
+    { icon: Wrench, title: copy.technicalSkills, items: skills.technicalSkills ?? [] },
+    { icon: Users, title: copy.transferableSkills, items: skills.transferableSkills ?? [] },
+    { icon: Target, title: copy.learningPriorities, items: skills.learningPriorities ?? [] },
   ];
   if (!groups.some(group => group.items.length)) {
-    return <p className="report-empty-section">Regenerate this report to add skills guidance.</p>;
+    return <p className="report-empty-section">{copy.regenerateForSkills}</p>;
   }
   return (
     <section className="report-section" aria-labelledby="report-skills-heading">
-      <h2 id="report-skills-heading">Essential skills</h2>
+      <h2 id="report-skills-heading">{copy.essentialSkills}</h2>
       <div className="report-skill-groups">
         {groups.map(group => <SkillGroup key={group.title} {...group} />)}
       </div>
@@ -83,12 +86,12 @@ function SkillsPanel({ skills }) {
   );
 }
 
-function RoadmapFacts({ step }) {
+function RoadmapFacts({ step, copy }) {
   const facts = [
-    { icon: Building2, label: 'Institutions or programmes', items: step.institutions ?? [] },
-    { icon: FileText, label: 'Entrance exams', items: step.entranceExams ?? [] },
-    { icon: CheckCircle2, label: 'Eligibility', items: step.eligibility ?? [] },
-    { icon: GraduationCap, label: 'Qualifications', items: step.qualifications ?? [] },
+    { icon: Building2, label: copy.institutions, items: step.institutions ?? [] },
+    { icon: FileText, label: copy.entranceExams, items: step.entranceExams ?? [] },
+    { icon: CheckCircle2, label: copy.eligibility, items: step.eligibility ?? [] },
+    { icon: GraduationCap, label: copy.qualifications, items: step.qualifications ?? [] },
   ].filter(fact => fact.items.length);
   if (!facts.length) return null;
   return (
@@ -103,13 +106,13 @@ function RoadmapFacts({ step }) {
   );
 }
 
-function RoadmapPanel({ roadmap }) {
+function RoadmapPanel({ roadmap, copy }) {
   if (!roadmap.length) {
-    return <p className="report-empty-section">Regenerate this report to add a step-by-step roadmap.</p>;
+    return <p className="report-empty-section">{copy.regenerateForRoadmap}</p>;
   }
   return (
     <section className="report-section" aria-labelledby="report-roadmap-heading">
-      <h2 id="report-roadmap-heading">Step-by-step career roadmap</h2>
+      <h2 id="report-roadmap-heading">{copy.roadmap}</h2>
       <ol className="report-roadmap">
         {roadmap.map((step, index) => (
           <li key={`${step.title}-${index}`} className="report-roadmap-step">
@@ -124,12 +127,12 @@ function RoadmapPanel({ roadmap }) {
                   {step.milestones.map(milestone => <li key={milestone}>{milestone}</li>)}
                 </ul>
               )}
-              <RoadmapFacts step={step} />
+              <RoadmapFacts step={step} copy={copy} />
               {step.verificationNotes?.length > 0 && (
                 <div className="report-verify">
                   <ShieldAlert size={17} aria-hidden="true" />
                   <div>
-                    <h4>Verify before relying on this</h4>
+                    <h4>{copy.verifyBefore}</h4>
                     <ul>{step.verificationNotes.map(note => <li key={note}>{note}</li>)}</ul>
                   </div>
                 </div>
@@ -145,16 +148,37 @@ function RoadmapPanel({ roadmap }) {
 export default function Summary() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { data, loading, error, requestedNodeIds, reportPath } = useSelector(s => s.summary);
+  const {
+    data, loading, error, requestedNodeIds, reportPath, language, translation,
+  } = useSelector(s => s.summary);
   const [activeTab, setActiveTab] = useState('summary');
   const [pathOpen, setPathOpen] = useState(false);
   const tabRefs = useRef({});
   const retry = () => dispatch(fetchSummary({ nodeIds: requestedNodeIds }));
 
+  const cachedTranslation = translation.data &&
+    String(translation.summaryId) === String(data?.summaryId) ? translation.data : null;
+  const translated = language === 'hi' ? cachedTranslation : null;
+  const displayLanguage = translated ? 'hi' : 'en';
+  const copy = reportCopy(displayLanguage);
+  const hindiCopy = reportCopy('hi');
+  const view = translated ? { ...data, ...translated } : data;
   const legacyFormat = Boolean(data && (data.legacyFormat ||
     (!data.essentialSkills && !data.roadmap && !data.careerSummary)));
-  const skills = data?.essentialSkills ?? {};
-  const roadmap = Array.isArray(data?.roadmap) ? data.roadmap : [];
+  const skills = view?.essentialSkills ?? {};
+  const roadmap = Array.isArray(view?.roadmap) ? view.roadmap : [];
+
+  const retryTranslation = () => {
+    if (data?.summaryId) dispatch(fetchSummaryTranslation({ summaryId: data.summaryId, language: 'hi' }));
+  };
+
+  function chooseLanguage(nextLanguage) {
+    dispatch(setReportLanguage(nextLanguage));
+    if (nextLanguage === 'hi' && data?.summaryId && !cachedTranslation &&
+      !translation.loading && !translation.error) {
+      dispatch(fetchSummaryTranslation({ summaryId: data.summaryId, language: 'hi' }));
+    }
+  }
 
   function onTabKeyDown(event) {
     const next = nextReportTab(activeTab, event.key);
@@ -194,11 +218,11 @@ export default function Summary() {
             <Card as="aside" className="path-panel report-path-panel" aria-labelledby="report-path">
               <div className="panel-heading">
                 <Route size={19} aria-hidden="true" />
-                <h2 id="report-path">Pathway overview</h2>
+                <h2 id="report-path" lang={displayLanguage}>{copy.pathwayOverview}</h2>
                 <button type="button" className="path-toggle report-path-toggle"
                   aria-expanded={pathOpen} aria-controls="report-path-steps"
                   onClick={() => setPathOpen(open => !open)}>
-                  <span>{pathOpen ? 'Hide steps' : 'Show steps'}</span>
+                  <span lang={displayLanguage}>{pathOpen ? copy.hideSteps : copy.showSteps}</span>
                   {pathOpen ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}
                 </button>
               </div>
@@ -206,40 +230,59 @@ export default function Summary() {
                 {reportPath?.length ? <PathSteps nodes={reportPath} /> : <p className="path-placeholder">{data?.pathLabel}</p>}
               </div>
               <div className="report-estimate">
-                <p className="workspace-label"><Clock3 size={15} /> Estimated timeline</p>
-                {data ? <p>{data.estimatedTimeline}</p> : <Skeleton className="mt-3 h-5 w-2/3" />}
+                <p className="workspace-label" lang={displayLanguage}><Clock3 size={15} /> {copy.estimatedTimeline}</p>
+                {view ? <p lang={displayLanguage}>{view.estimatedTimeline}</p> : <Skeleton className="mt-3 h-5 w-2/3" />}
               </div>
             </Card>
 
-            <section className="report-content" aria-label="Roadmap guidance">
+            <section className="report-content" aria-label="Roadmap guidance" lang={displayLanguage}>
               {data ? (
                 <>
                   <div className="report-source">
                     <Badge size="md" variant={data.fallback ? 'warning' : 'accent'} icon={data.fallback ? BookOpen : Sparkles}>
-                      {data.fallback ? 'Standard guidance' : 'AI-generated guidance'}
+                      {data.fallback ? copy.standardGuidance : copy.aiGenerated}
                     </Badge>
-                    {!data.fallback && <Badge size="md" variant="warning" icon={ShieldAlert}>Unverified</Badge>}
+                    {!data.fallback && <Badge size="md" variant="warning" icon={ShieldAlert}>{copy.unverified}</Badge>}
+                    <div className="report-language" role="group" aria-label={copy.languageLabel}>
+                      {REPORT_LANGUAGES.map(item => (
+                        <button key={item.id} type="button" lang={item.id}
+                          aria-pressed={language === item.id}
+                          onClick={() => chooseLanguage(item.id)}>
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  {language === 'hi' && translation.loading && (
+                    <p className="report-translation-status" role="status" lang="hi">{hindiCopy.translationLoading}</p>
+                  )}
+                  {language === 'hi' && translation.error && (
+                    <Alert variant="warning" title={hindiCopy.translationErrorTitle} className="mb-5"
+                      actions={<Button variant="secondary" size="sm" loading={translation.loading} onClick={retryTranslation}>
+                        {hindiCopy.retryTranslation}
+                      </Button>}>
+                      <p lang="hi">{hindiCopy.translationErrorBody}</p>
+                      <p className="report-translation-detail">{aiErrorDetail(translation.code, translation.error)}</p>
+                    </Alert>
+                  )}
                   {data.fallback ? (
                     <Alert variant="warning" title={aiErrorTitle(data.fallback, 'AI guidance is unavailable')} className="mb-5"
                       actions={<Button id="retry-summary-btn" variant="secondary" size="sm" loading={loading} onClick={retry}>
-                        {loading ? 'Retrying…' : 'Retry AI summary'}
+                        {loading ? copy.retrying : copy.retrySummary}
                       </Button>}>
                       {aiErrorDetail(data.fallback, error || 'This report uses standard guidance for the steps you selected.')}
                     </Alert>
                   ) : (
-                    <p className="report-source-note">
-                      AI-generated guidance is unverified. Confirm institutions, exams, eligibility, fees and deadlines with official sources.
-                    </p>
+                    <p className="report-source-note">{copy.aiNote}</p>
                   )}
                   {legacyFormat && (
-                    <Alert variant="info" title="Cached report from an earlier format" className="mb-5"
-                      actions={<Button variant="secondary" size="sm" loading={loading} onClick={retry}>Regenerate</Button>}>
-                      The existing summary text is preserved safely, but the new skills and roadmap sections need a fresh generation.
+                    <Alert variant="info" title={copy.cachedTitle} className="mb-5"
+                      actions={<Button variant="secondary" size="sm" loading={loading} onClick={retry}>{copy.regenerate}</Button>}>
+                      {copy.cachedBody}
                     </Alert>
                   )}
                   <div className="report-tabs">
-                    <div className="report-tablist" role="tablist" aria-label="Report sections">
+                    <div className="report-tablist" role="tablist" aria-label={copy.tablist}>
                       {REPORT_TABS.map(tab => {
                         const Icon = TAB_ICONS[tab.id];
                         return (
@@ -248,7 +291,7 @@ export default function Summary() {
                             aria-selected={activeTab === tab.id} aria-controls={`report-panel-${tab.id}`}
                             tabIndex={activeTab === tab.id ? 0 : -1}
                             onClick={() => setActiveTab(tab.id)} onKeyDown={onTabKeyDown}>
-                            <Icon size={16} aria-hidden="true" /> <span>{tab.label}</span>
+                            <Icon size={16} aria-hidden="true" /> <span>{copy.tabs[tab.id]}</span>
                           </button>
                         );
                       })}
@@ -257,22 +300,22 @@ export default function Summary() {
                       <div key={tab.id} id={`report-panel-${tab.id}`} role="tabpanel" tabIndex={0}
                         aria-labelledby={`report-tab-${tab.id}`} hidden={activeTab !== tab.id}
                         className="report-tabpanel">
-                        {tab.id === 'summary' && <SummaryPanel report={data} />}
-                        {tab.id === 'skills' && <SkillsPanel skills={skills} />}
-                        {tab.id === 'roadmap' && <RoadmapPanel roadmap={roadmap} />}
+                        {tab.id === 'summary' && <SummaryPanel report={view} copy={copy} />}
+                        {tab.id === 'skills' && <SkillsPanel skills={skills} copy={copy} />}
+                        {tab.id === 'roadmap' && <RoadmapPanel roadmap={roadmap} copy={copy} />}
                       </div>
                     ))}
                   </div>
                   <div className="report-actions">
-                    <Link className={buttonClasses()} to="/experts"><GraduationCap size={16} /> Meet the mentors</Link>
-                    <Link className={buttonClasses({ variant: 'secondary' })} to={explorerPathForSummary(requestedNodeIds)}>Continue exploring <ArrowRight size={16} /></Link>
-                    <Button variant="ghost" onClick={startOver}><RotateCcw size={15} /> Start over</Button>
+                    <Link className={buttonClasses()} to="/experts"><GraduationCap size={16} /> {copy.meetMentors}</Link>
+                    <Link className={buttonClasses({ variant: 'secondary' })} to={explorerPathForSummary(requestedNodeIds)}>{copy.continueExploring} <ArrowRight size={16} /></Link>
+                    <Button variant="ghost" onClick={startOver}><RotateCcw size={15} /> {copy.startOver}</Button>
                   </div>
                 </>
               ) : (
                 <div className="report-loading" role="status">
-                  <p className="workspace-kicker"><FileText size={16} /> Preparing your report</p>
-                  <h2>Building your roadmap…</h2>
+                  <p className="workspace-kicker"><FileText size={16} /> {copy.preparingReport}</p>
+                  <h2>{copy.buildingRoadmap}</h2>
                   <SkeletonText lines={3} />
                   <Skeleton className="mt-8 h-16" />
                 </div>
