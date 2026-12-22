@@ -76,8 +76,26 @@ const nodeSuggestion = (overrides = {}) => ({
 });
 
 const summaryReply = (overrides = {}) => ({
-  outcomes: ['Sustainable fashion designer', 'Textile innovation lead', 'Circular design consultant'],
-  advice: 'Build a strong design portfolio.\n\nStudy sustainable materials and production.',
+  essentialSkills: {
+    technicalSkills: ['Sustainable materials', 'Pattern making'],
+    transferableSkills: ['Visual communication', 'Research'],
+    learningPriorities: ['Build a design portfolio', 'Study circular production'],
+  },
+  roadmap: [{
+    title: 'Design foundation',
+    stage: 'Education',
+    milestones: ['Complete a design foundation programme.'],
+    institutions: ['Public university', 'Community college'],
+    entranceExams: ['Verify current entrance requirements with each institution.'],
+    eligibility: ['Confirm eligibility with official admissions sources.'],
+    qualifications: ['Verify recognised programme qualifications.'],
+    verificationNotes: ['Verify fees, cutoffs and deadlines before applying.'],
+  }],
+  careerSummary: {
+    overview: 'Build a strong design portfolio.\n\nStudy sustainable materials and production.',
+    nextActions: ['Create a portfolio project.', 'Speak with a practitioner.'],
+    alternativeDirections: ['Textile innovation lead', 'Circular design consultant'],
+  },
   estimatedTimeline: '3–4 years (Degree + portfolio)',
   ...overrides,
 });
@@ -184,9 +202,33 @@ test('Groq is used when configured, with strict structured outputs and no Gemini
   assert.equal(summaryBody.response_format.json_schema.name, 'career_path_summary');
   assert.equal(summaryBody.response_format.json_schema.strict, true);
   assert.deepEqual(summaryBody.response_format.json_schema.schema.required, [
-    'outcomes', 'advice', 'estimatedTimeline',
+    'essentialSkills', 'roadmap', 'careerSummary', 'estimatedTimeline',
   ]);
   assert.equal(summaryBody.response_format.json_schema.schema.additionalProperties, false);
+  assert.deepEqual(
+    summaryBody.response_format.json_schema.schema.properties.essentialSkills.required,
+    ['technicalSkills', 'transferableSkills', 'learningPriorities'],
+  );
+  assert.equal(
+    summaryBody.response_format.json_schema.schema.properties.roadmap.items.additionalProperties,
+    false,
+  );
+  assert.deepEqual(
+    summaryBody.response_format.json_schema.schema.properties.careerSummary.required,
+    ['overview', 'nextActions', 'alternativeDirections'],
+  );
+
+  groqHandler = async () => groqReply({ storedMatches: [], newCareers: [] });
+  await ai.generateSkillCareers(
+    [{ _id: 'a'.repeat(24), label: 'React', category: 'skill' }],
+    [{ _id: 'b'.repeat(24), label: 'Software Engineer', description: 'Build apps', skills: [{ _id: 'c'.repeat(24), label: 'React' }] }],
+  );
+  const discoveryBody = requestBody(fetchCalls[2]);
+  assert.equal(discoveryBody.response_format.json_schema.name, 'skill_discovery');
+  assert.equal(discoveryBody.response_format.json_schema.strict, true);
+  assert.deepEqual(discoveryBody.response_format.json_schema.schema.required, ['storedMatches', 'newCareers']);
+  assert.equal(discoveryBody.response_format.json_schema.schema.additionalProperties, false);
+  assert.equal(discoveryBody.response_format.json_schema.schema.properties.newCareers.items.additionalProperties, false);
   assert.equal(geminiCalls.length, 0);
 });
 
@@ -247,7 +289,7 @@ test('invalid Groq responses are rejected as AI_INVALID_RESPONSE without retryin
   assert.throws(() => validateSuggestions(value), { code: 'AI_INVALID_RESPONSE' });
   assert.equal(fetchCalls.length, 1);
 
-  groqHandler = async () => groqReply({ outcomes: [], advice: 'x', estimatedTimeline: 'y' });
+  groqHandler = async () => groqReply({ essentialSkills: {}, roadmap: [], careerSummary: {}, estimatedTimeline: 'y' });
   const report = await ai.generatePathSummary([
     { category: 'job', label: 'Designer', description: 'Design work' },
   ]);
@@ -437,11 +479,13 @@ test('dynamic search persists deduplicated Groq nodes, explores branches, shares
   assert.equal(summary.status, 200);
   assert.equal(fetchCalls.length, 3);
   assert.equal(summary.body.fallback, undefined);
-  assert.deepEqual(summary.body.careerOutcomes, summaryReply().outcomes);
-  assert.equal(summary.body.advice, summaryReply().advice);
+  assert.deepEqual(summary.body.careerSummary, summaryReply().careerSummary);
+  assert.deepEqual(summary.body.essentialSkills, summaryReply().essentialSkills);
+  assert.deepEqual(summary.body.roadmap, summaryReply().roadmap);
   const saved = await Summary.findById(summary.body.summaryId);
   assert.equal(saved.userId, null);
-  assert.deepEqual(saved.outcomes, summaryReply().outcomes);
+  assert.deepEqual(saved.essentialSkills.technicalSkills, summaryReply().essentialSkills.technicalSkills);
+  assert.deepEqual(saved.careerSummary.alternativeDirections, summaryReply().careerSummary.alternativeDirections);
 });
 
 test('route failures with Groq invalid output and billing restrictions stay sanitized and fall back safely', async () => {
@@ -483,8 +527,9 @@ test('route failures with Groq invalid output and billing restrictions stay sani
   assert.equal(response.status, 200);
   assert.equal(response.body.fallback, 'AI_BILLING_REQUIRED');
   assert.equal(response.body.error, undefined);
-  assert.ok(response.body.careerOutcomes.length > 0);
-  assert.ok(response.body.advice.length > 0);
+  assert.ok(response.body.essentialSkills.technicalSkills.length > 0);
+  assert.ok(response.body.roadmap.length > 0);
+  assert.ok(response.body.careerSummary.overview.length > 0);
   assert.ok(response.body.estimatedTimeline.length > 0);
   assert.equal(fetchCalls.length, 4);
 });
@@ -495,10 +540,13 @@ test('summary guidance is normalized to plain text and legacy cached summaries a
     advice: '# Plan\n\n**Step 1:** Build a [portfolio](https://example.test).\n- Learn `tools`\n<script>alert("x")</script>',
     estimatedTimeline: '__2–3 years__',
   });
-  assert.deepEqual(normalized.outcomes, ['Designer', 'Researcher']);
+  assert.deepEqual(normalized.careerSummary.alternativeDirections, ['Designer', 'Researcher']);
   assert.equal(normalized.estimatedTimeline, '2–3 years');
-  assert.equal(normalized.advice, 'Plan\n\nStep 1: Build a portfolio.\n• Learn tools');
-  assert.equal(/[*#`<>]/.test(normalized.advice), false);
+  assert.equal(normalized.careerSummary.overview, 'Plan\n\nStep 1: Build a portfolio.\n• Learn tools');
+  assert.equal(/[*#`<>]/.test(normalized.careerSummary.overview), false);
+  assert.deepEqual(normalized.essentialSkills, { technicalSkills: [], transferableSkills: [], learningPriorities: [] });
+  assert.deepEqual(normalized.roadmap, []);
+  assert.equal(normalized.legacyFormat, true);
 
   const root = await Node.create({
     label: 'Legacy Root', category: 'class', description: 'Legacy root description',
@@ -524,20 +572,23 @@ test('summary guidance is normalized to plain text and legacy cached summaries a
   assert.equal(response.status, 200);
   assert.equal(response.body.fallback, undefined);
   assert.equal(fetchCalls.length, 0);
-  assert.deepEqual(response.body.careerOutcomes, ['Legacy Designer', 'Researcher']);
+  assert.equal(response.body.legacyFormat, true);
+  assert.deepEqual(response.body.careerSummary.alternativeDirections, ['Legacy Designer', 'Researcher']);
   assert.equal(response.body.estimatedTimeline, '3 years');
-  assert.equal(response.body.advice, 'Guidance\n\nFirst step: Choose a course.\n1. Study materials');
-  assert.equal(/[*#`<>]/.test(response.body.advice), false);
-  assert.equal(response.body.advice.includes('alert'), false);
+  assert.equal(response.body.careerSummary.overview, 'Guidance\n\nFirst step: Choose a course.\n1. Study materials');
+  assert.equal(/[*#`<>]/.test(response.body.careerSummary.overview), false);
+  assert.equal(response.body.careerSummary.overview.includes('alert'), false);
 
   const saved = await Summary.findById(response.body.summaryId).lean();
-  assert.equal(saved.advice, response.body.advice);
-  assert.deepEqual(saved.outcomes, response.body.careerOutcomes);
+  assert.equal(saved.careerSummary.overview, response.body.careerSummary.overview);
+  assert.deepEqual(saved.careerSummary.alternativeDirections, response.body.careerSummary.alternativeDirections);
   assert.equal(saved.estimatedTimeline, response.body.estimatedTimeline);
+  assert.equal(saved.legacyFormat, true);
 
   // The legacy cache entry is still normalized on subsequent cache hits without an AI call.
   const second = await post('/summary', { nodeIds: [String(root._id), String(child._id)] });
   assert.equal(second.status, 200);
-  assert.equal(second.body.advice, response.body.advice);
+  assert.equal(second.body.legacyFormat, true);
+  assert.equal(second.body.careerSummary.overview, response.body.careerSummary.overview);
   assert.equal(fetchCalls.length, 0);
 });

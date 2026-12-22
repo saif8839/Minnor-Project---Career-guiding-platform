@@ -1,6 +1,6 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
 import { searchNodes, setQuery, setDropdownOpen, clearSearch } from '../store/slices/searchSlice';
 import { setRootNode } from '../store/slices/treeSlice';
@@ -10,14 +10,12 @@ import Tooltip from './ui/Tooltip';
 export default function SearchBar({ large = false }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { loading } = useSelector((s) => s.search);
-  const [localQuery, setLocalQuery] = useState('');
+  const { loading, query } = useSelector((s) => s.search);
   const debounceRef = useRef(null);
   const inputRef = useRef(null);
 
   const handleChange = useCallback((e) => {
     const val = e.target.value;
-    setLocalQuery(val);
     dispatch(setQuery(val));
 
     clearTimeout(debounceRef.current);
@@ -34,7 +32,6 @@ export default function SearchBar({ large = false }) {
     clearTimeout(debounceRef.current);
     dispatch(setRootNode(node));
     dispatch(clearSearch());
-    setLocalQuery('');
     navigate('/tree');
   };
 
@@ -47,7 +44,6 @@ export default function SearchBar({ large = false }) {
 
   const handleClear = () => {
     clearTimeout(debounceRef.current);
-    setLocalQuery('');
     dispatch(clearSearch());
   };
 
@@ -80,10 +76,10 @@ export default function SearchBar({ large = false }) {
         <input
           ref={inputRef}
           type="text"
-          value={localQuery}
+          value={query}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          onFocus={() => localQuery.trim().length >= 2 && dispatch(setDropdownOpen(true))}
+          onFocus={() => query.trim().length >= 2 && dispatch(setDropdownOpen(true))}
           placeholder={large ? 'Search a subject, skill or job…' : 'Search...'}
           aria-label="Search career paths"
           className={`min-w-0 flex-1 bg-transparent font-medium text-text-primary placeholder:text-text-muted focus:outline-none ${
@@ -93,7 +89,7 @@ export default function SearchBar({ large = false }) {
           autoComplete="off"
         />
 
-        {localQuery && (
+        {query && (
           <Tooltip label="Clear search" side="top">
             <button
               type="button"

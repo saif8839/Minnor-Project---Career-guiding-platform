@@ -94,22 +94,26 @@ test('explicit AI endpoints sanitize every provider failure and never cache or p
     assert.equal(response.status, 200, `summary ${code}`);
     assert.equal(response.body.fallback, code);
     assert.equal(response.body.error, undefined);
-    assert.ok(response.body.careerOutcomes.length > 0);
-    assert.ok(response.body.advice.length > 0);
+    assert.ok(response.body.essentialSkills.technicalSkills.length > 0);
+    assert.ok(response.body.roadmap.length > 0);
+    assert.ok(response.body.careerSummary.overview.length > 0);
     assert.ok(response.body.estimatedTimeline.length > 0);
     const saved = await Summary.findById(response.body.summaryId);
-    assert.ok(saved && saved.outcomes.length > 0);
+    assert.ok(saved && saved.essentialSkills.technicalSkills.length > 0 && saved.roadmap.length > 0);
   }
 
   // A later success is clearly distinguishable from fallback guidance.
   implementation = async () => ({
-    outcomes: ['Recovered outcome'], advice: 'Recovered AI advice', estimatedTimeline: '1 year',
+    essentialSkills: { technicalSkills: ['Recovered skill'], transferableSkills: ['Recovered transferable'], learningPriorities: ['Recovered priority'] },
+    roadmap: [{ title: 'Recovered step', stage: 'Education', milestones: ['Recovered milestone'], institutions: [], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [] }],
+    careerSummary: { overview: 'Recovered AI advice', nextActions: ['Recovered action'], alternativeDirections: ['Recovered outcome'] },
+    estimatedTimeline: '1 year',
   });
   const recovered = await post('/summary', { nodeIds: [job.id] });
   assert.equal(recovered.status, 200);
   assert.equal(recovered.body.fallback, undefined);
-  assert.equal(recovered.body.careerOutcomes[0], 'Recovered outcome');
-  assert.equal(recovered.body.advice, 'Recovered AI advice');
+  assert.equal(recovered.body.careerSummary.alternativeDirections[0], 'Recovered outcome');
+  assert.equal(recovered.body.careerSummary.overview, 'Recovered AI advice');
 });
 
 test('stored exploration stays available when AI fails and generated attribution is explicit', async () => {
@@ -125,7 +129,7 @@ test('stored exploration stays available when AI fails and generated attribution
 
   const storedChildren = await fetch(`${base}/nodes/${root._id}`);
   assert.equal(storedChildren.status, 200);
-  assert.equal(storedChildren.headers.get('x-can-generate'), 'false');
+  assert.equal(storedChildren.headers.get('x-can-generate'), 'true');
   assert.deepEqual((await storedChildren.json()).map(node => node._id), [child.id]);
 
   const storedSearch = await fetch(`${base}/search?q=Stored`);

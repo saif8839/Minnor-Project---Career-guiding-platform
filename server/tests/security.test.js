@@ -28,7 +28,19 @@ ai.generateChildNodes = suggestions;
 ai.generateSearchNodes = suggestions;
 ai.generatePathSummary = async () => {
   generations++;
-  return { outcomes: ['Teaching'], advice: 'Practice.', estimatedTimeline: '2 years' };
+  return {
+    essentialSkills: {
+      technicalSkills: ['Teaching'],
+      transferableSkills: ['Communication'],
+      learningPriorities: ['Practice'],
+    },
+    roadmap: [{
+      title: 'Teaching', stage: 'Career entry', milestones: ['Practice.'],
+      institutions: [], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [],
+    }],
+    careerSummary: { overview: 'Practice.', nextActions: ['Reflect.'], alternativeDirections: ['Teaching'] },
+    estimatedTimeline: '2 years',
+  };
 };
 
 let mongo, testUri, root, child, leaf, mentor, token;
@@ -105,8 +117,14 @@ test('summary HTTP smoke: a connected search-started path keeps its response sha
     const response = await call('/summary', { body, headers: authenticated ? { Authorization: `Bearer ${token}` } : {} });
     assert.equal(response.status, 200);
     const { summaryId, ...report } = response.body;
-    assert.deepEqual(report, { pathLabel: 'Biology → Teaching', careerOutcomes: ['Teaching'],
-      advice: 'Practice.', estimatedTimeline: '2 years' });
+    assert.deepEqual(report, { pathLabel: 'Biology → Teaching', essentialSkills: { technicalSkills: ['Teaching'], transferableSkills: ['Communication'], learningPriorities: ['Practice'] },
+      roadmap: [{
+        title: 'Teaching', stage: 'Career entry', milestones: ['Practice.'],
+        institutions: [], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [],
+      }],
+      careerSummary: { overview: 'Practice.', nextActions: ['Reflect.'], alternativeDirections: ['Teaching'] },
+      estimatedTimeline: '2 years',
+    });
     const saved = await Summary.findById(summaryId);
     assert.deepEqual(saved.nodePath.map(String), [child.id, leaf.id]);
     assert.equal(saved.userId?.toString() ?? null, authenticated ? mentor.id : null);

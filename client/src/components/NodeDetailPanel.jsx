@@ -4,6 +4,7 @@ import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import Alert from './ui/Alert';
+import SkillSelectButton from './SkillSelectButton';
 import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import { branchViewState, isAiSuggested, storedNextSteps } from '../utils/nodeDetail';
 
@@ -13,6 +14,8 @@ export default function NodeDetailPanel({
 }) {
   const next = storedNextSteps(node, children);
   const state = branchViewState(node, loaded, status, next);
+  const canDiscoverMore = state === 'available' && (status?.canGenerate || status?.generating);
+  const showGenerate = state === 'suggestible' || state === 'generating' || canDiscoverMore;
   return (
     <Card as="aside" className="node-detail-panel" aria-label="Selected career details">
       {!node ? (
@@ -54,6 +57,7 @@ export default function NodeDetailPanel({
                 {expanded ? 'Collapse branch' : 'Expand branch'}
               </Button>
             )}
+            <SkillSelectButton node={node} />
           </div>
           <section className="detail-next" aria-label="Available next steps">
             <h3>Next steps</h3>
@@ -69,22 +73,24 @@ export default function NodeDetailPanel({
                 {next.map(child => (
                   <li key={child._id}>
                     <button type="button" onClick={() => onSelectNext(child)} aria-label={`Select ${child.label}`}>
-                      <span>{child.label}</span><ArrowUpRight size={16} aria-hidden="true" />
+                      <span>{child.label}{isAiSuggested(child) ? ' · AI-suggested' : ''}</span><ArrowUpRight size={16} aria-hidden="true" />
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-            {state === 'generating' && <p role="status">Finding suggestions…</p>}
+            {status?.generating && <p role="status">Finding suggestions…</p>}
             {status?.generationError && (
               <Alert variant="warning" title={aiErrorTitle(status.generationCode, 'Suggestions unavailable')}>
                 {aiErrorDetail(status.generationCode, status.generationError)}
               </Alert>
             )}
-            {(state === 'suggestible' || state === 'generating') && (
-              <Button variant="accent" size="sm" loading={state === 'generating'} onClick={onGenerate}>
-                {state !== 'generating' && <Sparkles size={15} aria-hidden="true" />}
-                {status?.generationError ? 'Retry AI suggestions' : 'Suggest next steps with AI'}
+            {showGenerate && (
+              <Button variant="accent" size="sm" loading={state === 'generating' || status?.generating} onClick={onGenerate}>
+                {(state !== 'generating' && !status?.generating) && <Sparkles size={15} aria-hidden="true" />}
+                {status?.generating ? 'Finding suggestions…'
+                  : status?.generationError ? 'Retry AI suggestions'
+                    : next.length > 0 ? 'Discover more options with AI' : 'Suggest next steps with AI'}
               </Button>
             )}
           </section>

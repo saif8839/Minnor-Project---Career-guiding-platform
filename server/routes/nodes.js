@@ -4,7 +4,7 @@ const { generateChildNodes } = require('../utils/ai');
 const { AIRequestError } = require('../utils/aiRequest');
 const { isObjectId, ValidationError, validateFields } = require('../utils/validation');
 const { insertGeneratedNodes, expansionPolicy } = require('../utils/generatedNodes');
-const { validateSuggestions } = require('../utils/aiOutput');
+const { validateSuggestions, labelKey } = require('../utils/aiOutput');
 const { limitGeneration } = require('../middleware/rateLimits');
 
 router.param('id', async (req, res, next, id) => {
@@ -22,14 +22,16 @@ router.get('/single/:id', (req, res) => res.json(res.locals.node));
 
 async function storedChildren(req, res, next) {
   if (req.method === 'POST') validateFields(req.body ?? {}, []);
-  const children = await Node.find({ parentId: res.locals.node._id }).sort({ label: 1 }).lean();
-  if (children.length) {
-    res.set('X-Can-Generate', 'false');
-    return res.json(children);
-  }
-  const policy = await expansionPolicy(res.locals.node);
-  res.set('X-Can-Generate', String(Boolean(policy) && req.app.locals.nodeGenerationReady));
-  if (req.method !== 'POST' || !policy) return res.json([]);
+  const parent = res.locals.node;
+  const children = await Node.find({ parentId: parent._id }).sort({ label: 1 }).lean();
+  // A branch may receive at most one AI generation batch. Supplemental
+  // generation is allowed when the branch only has predefined children.
+  const hasGeneratedChildren = children.some(child => child.origin === 'expansion');
+  const policy = hasGeneratedChildren ? null : await expansionPolicy(parent);
+  const eligible = Boolean(policy);
+  res.set('X-Can-Generate', String(eligible && Boolean(req.app.locals.nodeGenerationReady)));
+  res.locals.children = children;
+  if (req.method !== 'POST' || !eligible) return res.json(children);
   if (!req.app.locals.nodeGenerationReady) throw new AIRequestError('AI_UNAVAILABLE');
   res.locals.policy = policy;
   next();
@@ -38,10 +40,20 @@ async function storedChildren(req, res, next) {
 router.get('/:id', storedChildren);
 router.post('/:id/generate', storedChildren, limitGeneration, async (req, res) => {
   const parent = res.locals.node;
+  const existingChildren = res.locals.children;
   const { categories, excluded } = res.locals.policy;
-  const nodes = await req.app.locals.generate(`children:${parent._id}`, async () => {
-    const output = await generateChildNodes(parent, categories);
-    return insertGeneratedNodes(validateSuggestions(output, categories, excluded), parent._id);
+  const excludedKeys = [...new Set([
+    ...excluded,
+    ...existingChildren.map(child => labelKey(child.label)),
+  ])];
+  const existingForPrompt = existingChildren.map(child => ({ label: child.label, category: child.category }));
+  const snapshot = existingChildren
+    .map(child => `${child._id}:${labelKey(child.label)}:${child.category}`)
+    .sort()
+    .join('|');
+  const nodes = await req.app.locals.generate(`children:${parent._id}:${snapshot}`, async () => {
+    const output = await generateChildNodes(parent, categories, existingForPrompt);
+    return insertGeneratedNodes(validateSuggestions(output, categories, excludedKeys), parent._id);
   });
   res.json(nodes);
 });

@@ -13,7 +13,12 @@ let childCalls = 0;
 let summaryCalls = 0;
 let searchImpl = async () => [];
 let childImpl = async () => [];
-let summaryImpl = async () => ({ outcomes: ['Outcome'], advice: 'Advice.', estimatedTimeline: '1 year' });
+let summaryImpl = async () => ({
+  essentialSkills: { technicalSkills: ['Outcome'], transferableSkills: ['Communication'], learningPriorities: ['Practice'] },
+  roadmap: [{ title: 'Step', stage: 'Education', milestones: ['Learn'], institutions: ['Public university'], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [] }],
+  careerSummary: { overview: 'Advice.', nextActions: ['Review'], alternativeDirections: ['Outcome'] },
+  estimatedTimeline: '1 year',
+});
 ai.generateSearchNodes = (...args) => { searchCalls++; return searchImpl(...args); };
 ai.generateChildNodes = (...args) => { childCalls++; return childImpl(...args); };
 ai.generatePathSummary = (...args) => { summaryCalls++; return summaryImpl(...args); };
@@ -101,7 +106,8 @@ test('stored browsing never calls AI or consumes the AI quota', async (t) => {
   let response = await call(`/nodes/${root._id}`);
   assert.equal(response.status, 200);
   assert.deepEqual(response.body.map(n => n.label), ['Root Stream']);
-  assert.equal(response.headers.get('x-can-generate'), 'false');
+  // Existing predefined children still allow explicit supplemental generation.
+  assert.equal(response.headers.get('x-can-generate'), 'true');
 
   response = await call('/nodes');
   assert.deepEqual(response.body.map(n => n.label), ['Root Class', 'Root Job']);
@@ -374,12 +380,17 @@ test('summary validates output, caches successes, keeps verified ownership and f
   let receivedPath;
   summaryImpl = async (nodes) => {
     receivedPath = nodes.map(n => n.label);
-    return { outcomes: ['Outcome'], advice: 'Advice.', estimatedTimeline: '2 years' };
+    return {
+      essentialSkills: { technicalSkills: ['Outcome'], transferableSkills: ['Communication'], learningPriorities: ['Practice'] },
+      roadmap: [{ title: 'Step', stage: 'Education', milestones: ['Learn'], institutions: ['Public university'], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [] }],
+      careerSummary: { overview: 'Advice.', nextActions: ['Review'], alternativeDirections: ['Outcome'] },
+      estimatedTimeline: '2 years',
+    };
   };
 
   let response = await call('/summary', { body: { nodeIds: [root.id, child.id], userId: new mongoose.Types.ObjectId().toString() } });
   assert.equal(response.status, 200);
-  assert.deepEqual(Object.keys(response.body).sort(), ['advice', 'careerOutcomes', 'estimatedTimeline', 'pathLabel', 'summaryId']);
+  assert.deepEqual(Object.keys(response.body).sort(), ['careerSummary', 'essentialSkills', 'estimatedTimeline', 'pathLabel', 'roadmap', 'summaryId']);
   assert.equal(summaryCalls, 1);
   assert.deepEqual(receivedPath, ['Sum Class', 'Sum Stream']);
   assert.equal((await Summary.findById(response.body.summaryId)).userId, null);
@@ -394,23 +405,30 @@ test('summary validates output, caches successes, keeps verified ownership and f
   assert.equal((await Summary.findById(response.body.summaryId)).userId.toString(), user.id);
 
   // Invalid AI output falls back to deterministic content and is never saved raw.
-  summaryImpl = async () => ({ outcomes: [], advice: 'provider raw advice', estimatedTimeline: 'x' });
+  summaryImpl = async () => ({ essentialSkills: {}, roadmap: [], careerSummary: {}, estimatedTimeline: 'x' });
   response = await call('/summary', { body: { nodeIds: [child.id] } });
   assert.equal(response.status, 200);
   assert.equal(response.body.fallback, 'AI_INVALID_RESPONSE');
-  assert.ok(response.body.careerOutcomes.length > 0);
-  assert.notEqual(response.body.advice, 'provider raw advice');
+  assert.ok(response.body.essentialSkills.technicalSkills.length > 0);
+  assert.ok(response.body.roadmap.length > 0);
+  assert.notEqual(response.body.careerSummary.overview, 'provider raw advice');
   const invalidSaved = await Summary.findById(response.body.summaryId);
-  assert.ok(invalidSaved.outcomes.length > 0);
-  assert.notEqual(invalidSaved.advice, 'provider raw advice');
+  assert.ok(invalidSaved.essentialSkills.technicalSkills.length > 0);
+  assert.ok(invalidSaved.roadmap.length > 0);
+  assert.notEqual(invalidSaved.careerSummary.overview, 'provider raw advice');
 
   // A failed generation is not cached, so retrying the same path can succeed.
-  summaryImpl = async () => ({ outcomes: ['Recovered'], advice: 'Recovered advice', estimatedTimeline: '1 year' });
+  summaryImpl = async () => ({
+    essentialSkills: { technicalSkills: ['Recovered'], transferableSkills: ['Recovered'], learningPriorities: ['Recovered'] },
+    roadmap: [{ title: 'Recovered', stage: 'Education', milestones: ['Recovered'], institutions: [], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [] }],
+    careerSummary: { overview: 'Recovered advice', nextActions: ['Recovered'], alternativeDirections: ['Recovered'] },
+    estimatedTimeline: '1 year',
+  });
   const callsBefore = summaryCalls;
   response = await call('/summary', { body: { nodeIds: [child.id] } });
   assert.equal(response.status, 200);
   assert.equal(response.body.fallback, undefined);
-  assert.equal(response.body.careerOutcomes[0], 'Recovered');
+  assert.equal(response.body.careerSummary.alternativeDirections[0], 'Recovered');
   assert.equal(summaryCalls, callsBefore + 1);
 
   // Provider credential failures become a safe fallback, never an HTTP 401.

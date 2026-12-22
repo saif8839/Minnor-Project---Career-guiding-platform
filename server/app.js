@@ -59,6 +59,7 @@ function createApp(env = process.env) {
   });
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/nodes', require('./routes/nodes'));
+  app.use('/api/skills', require('./routes/skills'));
   app.use('/api/search', require('./routes/search'));
   app.use('/api/experts', require('./routes/experts'));
   app.use('/api/summary', require('./routes/summary'));

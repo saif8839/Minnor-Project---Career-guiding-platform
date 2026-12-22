@@ -73,12 +73,145 @@ function validateSuggestions(value, categories = Object.keys(transitions), exclu
   return nodes;
 }
 
-function validateReport(value) {
-  if (!Array.isArray(value?.outcomes) || !value.outcomes.length || value.outcomes.length > 5) {
+function reportList(value, { min = 0, max = 8, length = 500 } = {}) {
+  if (!Array.isArray(value) || value.length < min || value.length > max) {
     throw new AIRequestError('AI_INVALID_RESPONSE');
   }
-  return { outcomes: value.outcomes.map(outcome => reportText(outcome, 500)), advice: reportText(value.advice, 8000),
-    estimatedTimeline: reportText(value.estimatedTimeline, 500) };
+  const seen = new Set();
+  const items = [];
+  for (const item of value) {
+    const normalized = reportText(item, length);
+    const key = labelKey(normalized);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push(normalized);
+  }
+  if (items.length < min) throw new AIRequestError('AI_INVALID_RESPONSE');
+  return items;
 }
 
-module.exports = { transitions, labelKey, validateSuggestions, validateReport, plainText };
+function legacyReport(value) {
+  return {
+    essentialSkills: { technicalSkills: [], transferableSkills: [], learningPriorities: [] },
+    roadmap: [],
+    careerSummary: {
+      overview: value.advice === undefined ? '' : reportText(value.advice, 8000),
+      nextActions: [],
+      alternativeDirections: value.outcomes === undefined ? [] : reportList(value.outcomes, { max: 5 }),
+    },
+    estimatedTimeline: reportText(value.estimatedTimeline, 500),
+    legacyFormat: true,
+  };
+}
+
+function validateReport(value) {
+  // Reports cached before the three-section redesign are normalized into the
+  // new shape instead of being trusted or crashing the route.
+  if (value && typeof value === 'object' && !Array.isArray(value) && value.legacyFormat === true) {
+    return legacyReport({
+      advice: value.careerSummary?.overview,
+      outcomes: value.careerSummary?.alternativeDirections,
+      estimatedTimeline: value.estimatedTimeline,
+    });
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value) &&
+    !('essentialSkills' in value) && !('roadmap' in value) && !('careerSummary' in value) &&
+    ('advice' in value || 'outcomes' in value)) {
+    return legacyReport(value);
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new AIRequestError('AI_INVALID_RESPONSE');
+  const skills = value.essentialSkills;
+  const roadmap = value.roadmap;
+  const summary = value.careerSummary;
+  if (!skills || typeof skills !== 'object' || Array.isArray(skills)) throw new AIRequestError('AI_INVALID_RESPONSE');
+  if (!Array.isArray(roadmap) || roadmap.length < 1 || roadmap.length > 8) throw new AIRequestError('AI_INVALID_RESPONSE');
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new AIRequestError('AI_INVALID_RESPONSE');
+  return {
+    essentialSkills: {
+      technicalSkills: reportList(skills.technicalSkills, { min: 1, length: 300 }),
+      transferableSkills: reportList(skills.transferableSkills, { min: 1, length: 300 }),
+      learningPriorities: reportList(skills.learningPriorities, { min: 1, length: 300 }),
+    },
+    roadmap: roadmap.map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new AIRequestError('AI_INVALID_RESPONSE');
+      return {
+        title: reportText(item.title, 200),
+        stage: reportText(item.stage, 100),
+        milestones: reportList(item.milestones, { min: 1 }),
+        institutions: reportList(item.institutions),
+        entranceExams: reportList(item.entranceExams),
+        eligibility: reportList(item.eligibility),
+        qualifications: reportList(item.qualifications),
+        verificationNotes: reportList(item.verificationNotes),
+      };
+    }),
+    careerSummary: {
+      overview: reportText(summary.overview, 4000),
+      nextActions: reportList(summary.nextActions, { min: 1 }),
+      alternativeDirections: reportList(summary.alternativeDirections),
+    },
+    estimatedTimeline: reportText(value.estimatedTimeline, 500),
+  };
+}
+
+function validateSkillDiscovery(value, selectedSkills = [], candidates = []) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new AIRequestError('AI_INVALID_RESPONSE');
+  const candidateMap = new Map(candidates.map(job => [String(job._id), job]));
+  const candidateLabels = new Set(candidates.map(job => labelKey(job.label)));
+  const selectedIds = new Set(selectedSkills.map(skill => String(skill._id)));
+  const selectedLabels = new Set(selectedSkills.map(skill => labelKey(skill.label)));
+
+  if (!Array.isArray(value.storedMatches) || value.storedMatches.length > 5) {
+    throw new AIRequestError('AI_INVALID_RESPONSE');
+  }
+  const storedMatches = [];
+  const seenJobs = new Set();
+  for (const item of value.storedMatches) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new AIRequestError('AI_INVALID_RESPONSE');
+    const jobId = text(item.jobId, 24).toLowerCase();
+    const candidate = candidateMap.get(jobId);
+    if (!candidate || seenJobs.has(jobId)) throw new AIRequestError('AI_INVALID_RESPONSE');
+    // The model may only claim a stored job when an actual stored skill link
+    // or an equal skill label exists for the selected skills.
+    const overlaps = (candidate.skills ?? []).some(skill =>
+      selectedIds.has(String(skill._id)) || selectedLabels.has(labelKey(skill.label)));
+    if (!overlaps) throw new AIRequestError('AI_INVALID_RESPONSE');
+    seenJobs.add(jobId);
+    storedMatches.push({
+      jobId,
+      reasons: reportList(item.reasons, { min: 1, max: 3, length: 300 }),
+    });
+  }
+
+  if (!Array.isArray(value.newCareers) || value.newCareers.length > 3) {
+    throw new AIRequestError('AI_INVALID_RESPONSE');
+  }
+  const newCareers = [];
+  const seenTitles = new Set();
+  for (const item of value.newCareers) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new AIRequestError('AI_INVALID_RESPONSE');
+    const title = reportText(item.title, 120);
+    const titleKey = labelKey(title);
+    // A stored career belongs in storedMatches by ID, never as a duplicate "new" idea.
+    if (candidateLabels.has(titleKey) || seenTitles.has(titleKey)) continue;
+    seenTitles.add(titleKey);
+    const matchingSkills = reportList(item.matchingSkills, { min: 1, max: 8, length: 120 });
+    // The model may only say a selected skill matches; it cannot invent one.
+    if (matchingSkills.some(label => !selectedLabels.has(labelKey(label)))) {
+      throw new AIRequestError('AI_INVALID_RESPONSE');
+    }
+    newCareers.push({
+      title,
+      summary: reportText(item.summary, 500),
+      matchingSkills,
+      additionalSkills: reportList(item.additionalSkills, { max: 6, length: 120 }),
+      reasons: reportList(item.reasons, { min: 1, max: 3, length: 300 }),
+    });
+  }
+  if (!storedMatches.length && !newCareers.length) throw new AIRequestError('AI_INVALID_RESPONSE');
+  return { storedMatches, newCareers };
+}
+
+module.exports = {
+  transitions, labelKey, validateSuggestions, validateReport, validateSkillDiscovery, plainText,
+};

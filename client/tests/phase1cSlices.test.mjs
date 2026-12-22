@@ -167,13 +167,13 @@ test('tree flow separates stored children from explicit AI generation and retrie
   assert.equal(tree.canGenerate, true);
   assert.deepEqual(tree.currentChildren, []);
 
-  generateResponse = [{ _id: 'c1', label: 'Next' }];
+  generateResponse = [{ _id: 'c1', parentId: 'n1', label: 'Next' }];
   await store.dispatch(generateChildren('n1'));
   tree = store.getState().tree;
   assert.equal(tree.generating, false);
   assert.equal(tree.generationError, null);
   assert.equal(tree.canGenerate, false);
-  assert.deepEqual(tree.currentChildren, [{ _id: 'c1', label: 'Next' }]);
+  assert.deepEqual(tree.currentChildren, [{ _id: 'c1', parentId: 'n1', label: 'Next' }]);
 
   await store.dispatch(fetchChildren('n2'));
   tree = store.getState().tree;
@@ -235,7 +235,10 @@ test('summary slice keeps fallback data, retry node ids and maps errors safely',
   };
 
   responseData = {
-    pathLabel: 'A → B', careerOutcomes: ['Fallback outcome'], advice: 'Fallback advice',
+    pathLabel: 'A → B',
+    essentialSkills: { technicalSkills: ['Fallback skill'], transferableSkills: ['Communication'], learningPriorities: ['Practice'] },
+    roadmap: [{ title: 'Fallback step', stage: 'Education', milestones: ['Review'], institutions: [], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [] }],
+    careerSummary: { overview: 'Fallback advice', nextActions: ['Review'], alternativeDirections: ['Fallback outcome'] },
     estimatedTimeline: '1 year', summaryId: 's1', fallback: 'AI_AUTH_FAILED',
   };
   await store.dispatch(fetchSummary({ nodeIds: ['a', 'b'] }));
@@ -247,7 +250,10 @@ test('summary slice keeps fallback data, retry node ids and maps errors safely',
   assert.deepEqual(calls.at(-1), { url: '/summary', body: { nodeIds: ['a', 'b'] } });
 
   responseData = {
-    pathLabel: 'A → B', careerOutcomes: ['Recovered'], advice: 'AI advice',
+    pathLabel: 'A → B',
+    essentialSkills: { technicalSkills: ['Recovered'], transferableSkills: ['Recovered'], learningPriorities: ['Recovered'] },
+    roadmap: [{ title: 'Recovered', stage: 'Education', milestones: ['Recovered'], institutions: [], entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [] }],
+    careerSummary: { overview: 'AI advice', nextActions: ['Recovered'], alternativeDirections: ['Recovered'] },
     estimatedTimeline: '2 years', summaryId: 's2',
   };
   await store.dispatch(fetchSummary({ nodeIds: summary.requestedNodeIds }));

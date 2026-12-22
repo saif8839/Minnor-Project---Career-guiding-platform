@@ -39,7 +39,7 @@ export const generateChildren = createAsyncThunk('tree/generateChildren', async 
     const tree = getState().tree;
     const status = tree.branches[nodeId];
     return !!status?.canGenerate && !status.loading && !status.generating &&
-      Object.hasOwn(tree.graphChildren, nodeId) && tree.graphChildren[nodeId].length === 0;
+      Object.hasOwn(tree.graphChildren, nodeId);
   },
 });
 
@@ -136,12 +136,38 @@ const branch = (state, id) => {
   return state.branches[id];
 };
 
+function validChild(parentId, child) {
+  if (!child?._id) return false;
+  return parentId === 'root'
+    ? child.parentId == null
+    : String(child.parentId) === String(parentId);
+}
+
+function mergeChildren(existing, incoming, parentId) {
+  const seen = new Set(existing.map(child => String(child._id)));
+  const additions = [];
+  for (const child of incoming) {
+    if (!validChild(parentId, child)) continue;
+    const id = String(child._id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    additions.push(child);
+  }
+  return [...existing, ...additions];
+}
+
 function saveChildren(state, parentId, children) {
   state.graphChildren[parentId] = children;
-  const valid = children.filter(child => child?._id && (parentId === 'root'
-    ? child.parentId == null : String(child.parentId) === String(parentId)));
+  const valid = children.filter(child => validChild(parentId, child));
   state.graphChildIds[parentId] = valid.map(child => String(child._id));
   for (const child of valid) state.graphNodes[String(child._id)] = child;
+}
+
+function appendChildren(state, parentId, children) {
+  const merged = mergeChildren(state.graphChildren[parentId] ?? [], children, parentId);
+  state.graphChildren[parentId] = merged;
+  state.graphChildIds[parentId] = merged.map(child => String(child._id));
+  for (const child of merged) state.graphNodes[String(child._id)] = child;
 }
 
 const treeSlice = createSlice({
@@ -240,7 +266,7 @@ const treeSlice = createSlice({
           status.requestId = null;
           status.loading = false;
           status.error = null;
-          status.canGenerate = action.payload.canGenerate && !action.payload.children.length;
+          status.canGenerate = action.payload.canGenerate;
           saveChildren(state, id, action.payload.children);
         }
         if (action.meta.requestId !== state.childrenRequestId) return;
@@ -284,7 +310,7 @@ const treeSlice = createSlice({
           // A slower GET for the same branch cannot replace generated children.
           status.requestId = null;
           status.loading = false;
-          saveChildren(state, id, action.payload.children);
+          appendChildren(state, id, action.payload.children);
           state.expanded[id] = true;
         }
         if (action.meta.requestId !== state.generateRequestId) return;
@@ -292,7 +318,7 @@ const treeSlice = createSlice({
         state.generationError = null;
         state.generationCode = null;
         state.error = null;
-        state.currentChildren = action.payload.children;
+        state.currentChildren = mergeChildren(state.currentChildren, action.payload.children, id);
         state.canGenerate = false;
       })
       .addCase(generateChildren.rejected, (state, action) => {
@@ -335,7 +361,7 @@ const treeSlice = createSlice({
           status.error = null;
           status.loading = false;
           status.requestId = null;
-          status.canGenerate = entry.canGenerate && !entry.children.length;
+          status.canGenerate = entry.canGenerate;
         }
       })
       .addCase(restorePath.rejected, (state, action) => {

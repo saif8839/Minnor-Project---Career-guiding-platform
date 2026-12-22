@@ -266,6 +266,13 @@ production.
   terminal for `skill` nodes, follows the class → stream → subject → branch →
   job → skill progression, caps paths at 6 nodes, and stores at most 5 validated
   suggestions per expansion. Stored children are returned without calling AI.
+- `POST /api/skills/matches` accepts 1–8 `skillIds` and returns careers linked by
+  stored `parentId` relationships, separating direct stored links from
+  label-based relevance and listing additional stored skills to explore.
+  `POST /api/skills/discover` is the explicit AI action: it ranks stored jobs and
+  may propose new unverified career titles, but never persists them or creates
+  graph edges. Identical skill combinations share cached results, and guests can
+  use both routes.
 - Generated labels are normalized (Unicode NFKC, whitespace collapsed,
   case-insensitive key) and categories are trimmed/lowercased. A partial unique
   index on `{ parentId, generatedKey }` prevents duplicate siblings even under

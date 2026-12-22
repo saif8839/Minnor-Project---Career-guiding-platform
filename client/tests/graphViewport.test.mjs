@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startingViewport, selectedCenter } from '../src/components/graph/graphViewport.js';
+import { startingViewport, selectedCenter, resizedViewport } from '../src/components/graph/graphViewport.js';
 
 const roots = [0, 158, 316, 474].map(y => ({
   position: { x: 0, y }, measured: { width: 224, height: 118 },
@@ -30,4 +30,18 @@ test('focus retains full selected node and a visible slice of its child on mobil
   assert.ok(selectedLeft >= 20 - .001);
   assert.ok(childLeft < 358);
   assert.equal(center.y, 217);
+});
+
+test('resizing into and out of fullscreen preserves zoom and restores pan', () => {
+  const viewport = { x: 42, y: -18, zoom: .82 };
+  const normal = { width: 760, height: 585 };
+  const fullscreen = { width: 1440, height: 900 };
+  assert.equal(resizedViewport(viewport, normal, normal), null);
+  assert.equal(resizedViewport(viewport, { width: 0, height: 585 }, fullscreen), null);
+  const entered = resizedViewport(viewport, normal, fullscreen);
+  assert.equal(entered.zoom, viewport.zoom);
+  assert.equal(entered.x, 42 + (1440 - 760) / 2);
+  assert.equal(entered.y, -18 + (900 - 585) / 2);
+  const exited = resizedViewport(entered, fullscreen, normal);
+  assert.deepEqual(exited, viewport);
 });

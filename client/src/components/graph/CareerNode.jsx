@@ -10,11 +10,12 @@ export default function CareerNode({ data, type }) {
   const loading = status?.loading;
   const error = status?.error;
   const generating = status?.generating;
-  const canGenerate = loaded && !childCount && status?.canGenerate;
+  const canGenerate = loaded && status?.canGenerate;
   const terminal = loaded && !childCount && !canGenerate && !generating && !status?.generationError;
   const label = error ? 'Retry loading' : expanded ? 'Collapse' : 'Expand';
   const generationTitle = status?.generationError
-    ? aiErrorDetail(status?.generationCode, status.generationError) : 'Ask AI for next steps';
+    ? aiErrorDetail(status?.generationCode, status.generationError)
+    : childCount ? 'Discover additional options with AI' : 'Ask AI for next steps';
   return (
     <div className={`graph-node graph-node--${type} ${selected ? 'graph-node--selected' : ''} ${error ? 'graph-node--error' : ''} ${terminal ? 'graph-node--terminal' : ''}`}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
@@ -42,7 +43,8 @@ export default function CareerNode({ data, type }) {
         <button type="button" className="graph-node__suggest nodrag nopan" disabled={generating}
           title={generationTitle}
           onClick={event => { event.stopPropagation(); onGenerate(String(node._id)); }}>
-          <Sparkles size={14} /> {status?.generationError ? 'Retry suggestions' : 'Suggest next steps'}
+          <Sparkles size={14} /> {status?.generationError ? 'Retry suggestions'
+            : childCount ? 'Discover more options with AI' : 'Suggest next steps'}
         </button>
       )}
       {generating && <span className="graph-node__state" role="status">Finding suggestions…</span>}

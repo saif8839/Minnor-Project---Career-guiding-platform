@@ -28,25 +28,166 @@ const nodeSchema = {
   },
 };
 
-const summarySchema = {
-  type: Type.OBJECT,
+// One language-neutral spec feeds both providers so Gemini and Groq never drift.
+const summarySpec = {
+  type: 'object',
   properties: {
-    outcomes: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description: 'List of 3 to 5 realistic career outcomes or job roles at the end of this path.',
+    essentialSkills: {
+      type: 'object',
+      properties: {
+        technicalSkills: {
+          type: 'array', items: { type: 'string' },
+          description: 'Technical skills relevant to the selected path.',
+        },
+        transferableSkills: {
+          type: 'array', items: { type: 'string' },
+          description: 'Transferable skills such as communication, analysis and teamwork.',
+        },
+        learningPriorities: {
+          type: 'array', items: { type: 'string' },
+          description: 'Learning priorities appropriate to the selected path.',
+        },
+      },
+      required: ['technicalSkills', 'transferableSkills', 'learningPriorities'],
     },
-    advice: {
-      type: Type.STRING,
-      description: 'A detailed, step-by-step explanation of what to do at each node in the path. Include actionable advice. Use newlines to format into paragraphs.',
+    roadmap: {
+      type: 'array',
+      description: 'Ordered educational and practical milestones for the selected path.',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Short milestone title.' },
+          stage: { type: 'string', description: 'Stage such as foundation, education, practical experience or career entry.' },
+          milestones: {
+            type: 'array', items: { type: 'string' },
+            description: 'Ordered actions or milestones for this stage.',
+          },
+          institutions: {
+            type: 'array', items: { type: 'string' },
+            description: 'Institution or programme types such as public university or community college. Name a specific institution only when reliably known; never invent names, admission cutoffs, fees, rankings or official requirements.',
+          },
+          entranceExams: {
+            type: 'array', items: { type: 'string' },
+            description: 'Entrance exam names only when reliably known. Otherwise describe what must be verified with official admissions sources.',
+          },
+          eligibility: {
+            type: 'array', items: { type: 'string' },
+            description: 'Eligibility criteria only when reliably known. Otherwise state that official verification is required.',
+          },
+          qualifications: {
+            type: 'array', items: { type: 'string' },
+            description: 'Recognised qualifications or prerequisites only when reliably known. Otherwise state that verification is required.',
+          },
+          verificationNotes: {
+            type: 'array', items: { type: 'string' },
+            description: 'Specific details the reader must verify with official sources.',
+          },
+        },
+        required: ['title', 'stage', 'milestones', 'institutions', 'entranceExams', 'eligibility', 'qualifications', 'verificationNotes'],
+      },
+    },
+    careerSummary: {
+      type: 'object',
+      properties: {
+        overview: { type: 'string', description: 'Concise explanation of the selected career pathway.' },
+        nextActions: {
+          type: 'array', items: { type: 'string' },
+          description: 'Practical next actions the reader can take.',
+        },
+        alternativeDirections: {
+          type: 'array', items: { type: 'string' },
+          description: 'Alternative directions where relevant.',
+        },
+      },
+      required: ['overview', 'nextActions', 'alternativeDirections'],
     },
     estimatedTimeline: {
-      type: Type.STRING,
-      description: 'An estimated timeline for the entire path, e.g., "4–5 years (Degree + Entry level)".',
+      type: 'string',
+      description: 'An estimated timeline for the entire path, e.g., "4–5 years (Degree + entry level)".',
     },
   },
-  required: ['outcomes', 'advice', 'estimatedTimeline'],
+  required: ['essentialSkills', 'roadmap', 'careerSummary', 'estimatedTimeline'],
 };
+
+const skillDiscoverySpec = {
+  type: 'object',
+  properties: {
+    storedMatches: {
+      type: 'array',
+      description: 'Up to 5 supplied stored jobs that fit the selected skills.',
+      items: {
+        type: 'object',
+        properties: {
+          jobId: { type: 'string', description: 'Exact ID of one supplied stored job candidate.' },
+          reasons: {
+            type: 'array', items: { type: 'string' },
+            description: 'One to three reasons based on skill fit and gaps.',
+          },
+        },
+        required: ['jobId', 'reasons'],
+      },
+    },
+    newCareers: {
+      type: 'array',
+      description: 'Up to 3 new career ideas not already present in the supplied stored jobs.',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Career title.' },
+          summary: { type: 'string', description: 'Short explanation of the career.' },
+          matchingSkills: {
+            type: 'array', items: { type: 'string' },
+            description: 'Only labels from the selected skills list.',
+          },
+          additionalSkills: {
+            type: 'array', items: { type: 'string' },
+            description: 'Skills to explore, not confirmed professional requirements.',
+          },
+          reasons: {
+            type: 'array', items: { type: 'string' },
+            description: 'One to three reasons for the suggestion.',
+          },
+        },
+        required: ['title', 'summary', 'matchingSkills', 'additionalSkills', 'reasons'],
+      },
+    },
+  },
+  required: ['storedMatches', 'newCareers'],
+};
+
+function geminiSchema(spec) {
+  if (spec.type === 'array') {
+    return { type: Type.ARRAY, items: geminiSchema(spec.items), ...(spec.description && { description: spec.description }) };
+  }
+  if (spec.type === 'object') {
+    return {
+      type: Type.OBJECT,
+      properties: Object.fromEntries(Object.entries(spec.properties).map(([name, value]) => [name, geminiSchema(value)])),
+      required: spec.required,
+      ...(spec.description && { description: spec.description }),
+    };
+  }
+  return { type: Type.STRING, ...(spec.description && { description: spec.description }) };
+}
+
+function groqSchema(spec) {
+  if (spec.type === 'array') {
+    return { type: 'array', items: groqSchema(spec.items), ...(spec.description && { description: spec.description }) };
+  }
+  if (spec.type === 'object') {
+    return {
+      type: 'object',
+      properties: Object.fromEntries(Object.entries(spec.properties).map(([name, value]) => [name, groqSchema(value)])),
+      required: spec.required,
+      additionalProperties: false,
+      ...(spec.description && { description: spec.description }),
+    };
+  }
+  return { type: 'string', ...(spec.description && { description: spec.description }) };
+}
+
+const summarySchema = geminiSchema(summarySpec);
+const skillDiscoverySchema = geminiSchema(skillDiscoverySpec);
 
 // Groq strict Structured Outputs require every property to be required and every
 // object to set additionalProperties: false. The node list is wrapped in an object.
@@ -81,26 +222,8 @@ const groqNodeSchema = {
   additionalProperties: false,
 };
 
-const groqSummarySchema = {
-  type: 'object',
-  properties: {
-    outcomes: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'List of 3 to 5 realistic career outcomes or job roles at the end of this path.',
-    },
-    advice: {
-      type: 'string',
-      description: 'A detailed, step-by-step explanation of what to do at each node in the path. Include actionable advice. Use newlines to format into paragraphs.',
-    },
-    estimatedTimeline: {
-      type: 'string',
-      description: 'An estimated timeline for the entire path, e.g., "4–5 years (Degree + Entry level)".',
-    },
-  },
-  required: ['outcomes', 'advice', 'estimatedTimeline'],
-  additionalProperties: false,
-};
+const groqSummarySchema = groqSchema(summarySpec);
+const groqSkillDiscoverySchema = groqSchema(skillDiscoverySpec);
 
 function resolveProvider(env = process.env) {
   const configured = typeof env.AI_PROVIDER === 'string' ? env.AI_PROVIDER.trim().toLowerCase() : '';
@@ -130,7 +253,8 @@ async function callGemini({ prompt, kind, signal, env }) {
       abortSignal: signal,
       httpOptions: { timeout: PER_ATTEMPT_TIMEOUT_MS, retryOptions: { attempts: 1 } },
       responseMimeType: 'application/json',
-      responseSchema: kind === 'summary' ? summarySchema : nodeSchema,
+      responseSchema: kind === 'summary' ? summarySchema
+        : kind === 'skillDiscovery' ? skillDiscoverySchema : nodeSchema,
     },
   });
   try {
@@ -175,9 +299,11 @@ async function callGroq({ prompt, kind, signal, env }) {
         response_format: {
           type: 'json_schema',
           json_schema: {
-            name: kind === 'summary' ? 'career_path_summary' : 'career_nodes',
+            name: kind === 'summary' ? 'career_path_summary'
+              : kind === 'skillDiscovery' ? 'skill_discovery' : 'career_nodes',
             strict: true,
-            schema: kind === 'summary' ? groqSummarySchema : groqNodeSchema,
+            schema: kind === 'summary' ? groqSummarySchema
+              : kind === 'skillDiscovery' ? groqSkillDiscoverySchema : groqNodeSchema,
           },
         },
       }),
@@ -216,7 +342,7 @@ async function callGroq({ prompt, kind, signal, env }) {
     } catch {
       throw new AIRequestError('AI_INVALID_RESPONSE');
     }
-    if (kind === 'summary') return parsed;
+    if (kind === 'summary' || kind === 'skillDiscovery') return parsed;
     if (Array.isArray(parsed?.nodes)) return parsed.nodes;
     return parsed;
   } catch (error) {
@@ -243,4 +369,5 @@ module.exports = {
   generateStructured,
   groqNodeSchema,
   groqSummarySchema,
+  groqSkillDiscoverySchema,
 };

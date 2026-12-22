@@ -186,7 +186,8 @@ test('AI failure contracts keep stored browsing available, sanitize node errors 
     });
     assert.equal(summary.status, 200);
     const report = await summary.json();
-    assert.ok(report.careerOutcomes.length);
+    assert.ok(report.roadmap.length);
+    assert.ok(report.careerSummary.overview.length);
     assert.equal(report.fallback, timeout ? 'AI_TIMEOUT' : 'AI_UNAVAILABLE');
   }
   assert.equal(aiCalls, callsBefore + 4);

@@ -38,3 +38,15 @@ export function selectedCenter(node, children, width, zoom) {
     : 0;
   return { x: x + shift, y };
 }
+
+// Keep the same graph-space point centered while the canvas resizes, such as
+// when entering or exiting fullscreen, without changing the current zoom.
+export function resizedViewport(viewport, previous, next) {
+  if (!previous.width || !previous.height || !next.width || !next.height ||
+    (previous.width === next.width && previous.height === next.height)) return null;
+  return {
+    x: viewport.x + (next.width - previous.width) / 2,
+    y: viewport.y + (next.height - previous.height) / 2,
+    zoom: viewport.zoom,
+  };
+}

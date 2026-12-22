@@ -1,19 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow } from '@xyflow/react';
+import { Minimize2 } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import { chooseGraphNode, fetchChildren, generateChildren, toggleBranchAndLoad } from '../../store/slices/treeSlice';
 import CareerNode from './CareerNode';
 import PathwayEdge from './PathwayEdge';
 import GraphControls from './GraphControls';
 import { layoutGraph, projectGraph, visibleGraph } from './graphLayout';
-import { selectedCenter, startingViewport } from './graphViewport';
+import { resizedViewport, selectedCenter, startingViewport } from './graphViewport';
 import './graph.css';
 
 const nodeTypes = Object.fromEntries(
   ['class', 'stream', 'subject', 'branch', 'job', 'skill', 'career'].map(type => [type, CareerNode]),
 );
 const edgeTypes = { pathway: PathwayEdge };
+
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function exitDocumentFullscreen() {
+  if (typeof document.exitFullscreen === 'function') return document.exitFullscreen();
+  if (typeof document.webkitExitFullscreen === 'function') return document.webkitExitFullscreen();
+  return Promise.resolve();
+}
 
 function GraphView({ savedViewport, onSaveViewport }) {
   const dispatch = useDispatch();
@@ -61,27 +72,134 @@ function GraphView({ savedViewport, onSaveViewport }) {
   }, []);
   const flow = useReactFlow();
   const canvasRef = useRef(null);
+  const exitButtonRef = useRef(null);
+  const returnFocusRef = useRef(null);
+  const nativeFullscreen = useRef(false);
+  const wasMaximized = useRef(false);
+  const [maximized, setMaximized] = useState(false);
+  const [lockedHeight, setLockedHeight] = useState(0);
   const initialized = useNodesInitialized();
   const rootId = rootNode?._id ?? 'root';
   const activeId = selectedPath.at(-1)?._id ?? null;
   const positionKey = `${rootId}:${activeId ?? 'none'}:${activeId && expanded[activeId] && graphChildIds[activeId]?.length ? 'open' : 'closed'}`;
   const positionedFor = useRef(savedViewport?.rootId === rootId ? savedViewport.positionKey : null);
+
+  const exitMaximize = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (canvas && fullscreenElement() === canvas) {
+      Promise.resolve(exitDocumentFullscreen()).catch(() => {});
+    }
+    nativeFullscreen.current = false;
+    setMaximized(false);
+  }, []);
+
+  const enterMaximize = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const active = document.activeElement;
+    returnFocusRef.current = active instanceof HTMLElement ? active : null;
+    setLockedHeight(canvas.getBoundingClientRect().height);
+    nativeFullscreen.current = false;
+    setMaximized(true);
+    try {
+      const request = typeof canvas.requestFullscreen === 'function'
+        ? canvas.requestFullscreen()
+        : typeof canvas.webkitRequestFullscreen === 'function'
+          ? canvas.webkitRequestFullscreen()
+          : null;
+      if (request) {
+        Promise.resolve(request).then(() => {
+          if (fullscreenElement() === canvas) nativeFullscreen.current = true;
+        }).catch(() => { nativeFullscreen.current = false; });
+      }
+    } catch {
+      // The maximized CSS overlay remains active when native fullscreen is blocked.
+      nativeFullscreen.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const handleFullscreenChange = () => {
+      if (fullscreenElement() === canvas) {
+        nativeFullscreen.current = true;
+        setMaximized(true);
+      } else if (nativeFullscreen.current) {
+        nativeFullscreen.current = false;
+        setMaximized(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!maximized) return undefined;
+    const body = document.body;
+    const root = document.documentElement;
+    const previous = {
+      bodyOverflow: body.style.overflow,
+      rootOverflow: root.style.overflow,
+      bodyPaddingRight: body.style.paddingRight,
+    };
+    const scrollbarWidth = window.innerWidth - root.clientWidth;
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+    const handleKeyDown = event => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      exitMaximize();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      root.style.overflow = previous.rootOverflow;
+      body.style.overflow = previous.bodyOverflow;
+      body.style.paddingRight = previous.bodyPaddingRight;
+    };
+  }, [maximized, exitMaximize]);
+
+  useEffect(() => {
+    if (maximized) {
+      wasMaximized.current = true;
+      const frame = window.requestAnimationFrame(() => exitButtonRef.current?.focus());
+      return () => window.cancelAnimationFrame(frame);
+    }
+    if (wasMaximized.current) {
+      wasMaximized.current = false;
+      const previous = returnFocusRef.current;
+      returnFocusRef.current = null;
+      const frame = window.requestAnimationFrame(() => {
+        if (previous?.isConnected) previous.focus();
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    return undefined;
+  }, [maximized]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      if (canvas && fullscreenElement() === canvas) {
+        Promise.resolve(exitDocumentFullscreen()).catch(() => {});
+      }
+    };
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof ResizeObserver === 'undefined') return;
     let previous = { width: canvas.clientWidth, height: canvas.clientHeight };
     const observer = new ResizeObserver(() => {
       const next = { width: canvas.clientWidth, height: canvas.clientHeight };
-      if (previous.width && previous.height && next.width && next.height &&
-        (next.width !== previous.width || next.height !== previous.height)) {
-        const viewport = flow.getViewport();
-        // Keep the same graph-space point centered on orientation or layout changes.
-        flow.setViewport({
-          x: viewport.x + (next.width - previous.width) / 2,
-          y: viewport.y + (next.height - previous.height) / 2,
-          zoom: viewport.zoom,
-        }, { duration: 0 });
-      }
+      const viewport = resizedViewport(flow.getViewport(), previous, next);
+      if (viewport) flow.setViewport(viewport, { duration: 0 });
       previous = next;
     });
     observer.observe(canvas);
@@ -112,27 +230,40 @@ function GraphView({ savedViewport, onSaveViewport }) {
     positionedFor.current = positionKey;
   }, [initialized, nodes, positionKey, activeId, expanded, flow]);
   return (
-    <div ref={canvasRef} className="graph-canvas" role="region" aria-label="Career pathway graph">
-      <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-        <defs><linearGradient id="graph-path-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#fff5f5" /><stop offset="50%" stopColor="#ff7777" />
-          <stop offset="100%" stopColor="#d43d40" />
-        </linearGradient></defs>
-      </svg>
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-        defaultViewport={savedViewport?.rootId === rootId ? savedViewport.viewport : undefined}
-        onMoveEnd={(_, viewport) => onSaveViewport({ rootId, positionKey, viewport })}
-        onNodesChange={onNodesChange}
-        onNodeClick={(_, flowNode) => dispatch(chooseGraphNode(flowNode.data.node))}
-        nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
-        panOnDrag zoomOnScroll zoomOnPinch zoomOnDoubleClick
-        minZoom={0.25} maxZoom={2}
-        colorMode="dark" proOptions={{ hideAttribution: true }}
-        ariaLabelConfig={{ 'node.a11yDescription.default': 'Click to explore this career option' }}>
-        <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="#574044" />
-        <GraphControls activeId={activeId} />
-      </ReactFlow>
-      {!nodes.length && <p className="graph-empty">Search for a starting point or wait for career options to load.</p>}
+    <div className="graph-canvas-frame"
+      style={maximized && lockedHeight ? { height: `${lockedHeight}px` } : undefined}>
+      <div ref={canvasRef}
+        className={`graph-canvas${maximized ? ' graph-canvas--maximized' : ''}`}
+        role="region" aria-label={maximized ? 'Career pathway graph, fullscreen' : 'Career pathway graph'}>
+        <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+          <defs><linearGradient id="graph-path-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#fff5f5" /><stop offset="50%" stopColor="#ff7777" />
+            <stop offset="100%" stopColor="#d43d40" />
+          </linearGradient></defs>
+        </svg>
+        <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+          defaultViewport={savedViewport?.rootId === rootId ? savedViewport.viewport : undefined}
+          onMoveEnd={(_, viewport) => onSaveViewport({ rootId, positionKey, viewport })}
+          onNodesChange={onNodesChange}
+          onNodeClick={(_, flowNode) => dispatch(chooseGraphNode(flowNode.data.node))}
+          nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
+          panOnDrag zoomOnScroll zoomOnPinch zoomOnDoubleClick
+          minZoom={0.25} maxZoom={2}
+          colorMode="dark" proOptions={{ hideAttribution: true }}
+          ariaLabelConfig={{ 'node.a11yDescription.default': 'Click to explore this career option' }}>
+          <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="#574044" />
+          <GraphControls activeId={activeId} maximized={maximized}
+            onMaximize={enterMaximize} onExit={exitMaximize} />
+        </ReactFlow>
+        {maximized && (
+          <button ref={exitButtonRef} type="button" className="graph-exit"
+            title="Exit fullscreen (Esc)" onClick={exitMaximize}>
+            <Minimize2 size={17} aria-hidden="true" />
+            <span>Exit fullscreen</span>
+          </button>
+        )}
+        {!nodes.length && <p className="graph-empty">Search for a starting point or wait for career options to load.</p>}
+      </div>
     </div>
   );
 }

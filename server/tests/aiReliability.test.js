@@ -177,18 +177,85 @@ test('AI suggestions are normalized, filtered, deduplicated and validated before
 
 test('AI summaries are validated before saving', () => {
   const report = validateReport({
-    outcomes: [' Teaching ', 'Research'], advice: ' Practice. ', estimatedTimeline: ' 2 years ',
+    essentialSkills: {
+      technicalSkills: [' **Design** ', 'Materials'],
+      transferableSkills: ['Communication'],
+      learningPriorities: ['Portfolio'],
+    },
+    roadmap: [{
+      title: ' Foundation ', stage: ' Education ',
+      milestones: ['Complete a course.'],
+      institutions: [' Public university '],
+      entranceExams: ['Verify entrance requirements.'],
+      eligibility: ['Verify eligibility.'],
+      qualifications: ['Verify qualifications.'],
+      verificationNotes: ['Verify fees and deadlines.'],
+    }],
+    careerSummary: {
+      overview: ' ## Plan\n\n**Build** a portfolio. ',
+      nextActions: ['Create a project.'],
+      alternativeDirections: ['Textile design'],
+    },
+    estimatedTimeline: ' 2 years ',
     unexpected: 'ignored',
   });
-  assert.deepEqual(report, { outcomes: ['Teaching', 'Research'], advice: 'Practice.', estimatedTimeline: '2 years' });
+  assert.deepEqual(report, {
+    essentialSkills: {
+      technicalSkills: ['Design', 'Materials'],
+      transferableSkills: ['Communication'],
+      learningPriorities: ['Portfolio'],
+    },
+    roadmap: [{
+      title: 'Foundation', stage: 'Education',
+      milestones: ['Complete a course.'],
+      institutions: ['Public university'],
+      entranceExams: ['Verify entrance requirements.'],
+      eligibility: ['Verify eligibility.'],
+      qualifications: ['Verify qualifications.'],
+      verificationNotes: ['Verify fees and deadlines.'],
+    }],
+    careerSummary: {
+      overview: 'Plan\n\nBuild a portfolio.',
+      nextActions: ['Create a project.'],
+      alternativeDirections: ['Textile design'],
+    },
+    estimatedTimeline: '2 years',
+  });
 
+  // Older cached reports are normalized without trusting raw provider content.
+  const legacy = validateReport({
+    outcomes: [' **Teaching** ', '<b>Research</b>'],
+    advice: '## Practice',
+    estimatedTimeline: '**1 year**',
+  });
+  assert.deepEqual(legacy, {
+    essentialSkills: { technicalSkills: [], transferableSkills: [], learningPriorities: [] },
+    roadmap: [],
+    careerSummary: { overview: 'Practice', nextActions: [], alternativeDirections: ['Teaching', 'Research'] },
+    estimatedTimeline: '1 year',
+    legacyFormat: true,
+  });
+
+  const base = {
+    essentialSkills: { technicalSkills: ['a'], transferableSkills: ['b'], learningPriorities: ['c'] },
+    roadmap: [{
+      title: 't', stage: 's', milestones: ['m'], institutions: [],
+      entranceExams: [], eligibility: [], qualifications: [], verificationNotes: [],
+    }],
+    careerSummary: { overview: 'o', nextActions: ['n'], alternativeDirections: [] },
+    estimatedTimeline: 't',
+  };
   for (const value of [
-    null, {}, { outcomes: [], advice: 'x', estimatedTimeline: 'y' },
-    { outcomes: Array.from({ length: 6 }, () => 'x'), advice: 'a', estimatedTimeline: 't' },
-    { outcomes: [' '], advice: 'a', estimatedTimeline: 't' },
-    { outcomes: ['ok'], advice: '', estimatedTimeline: 't' },
-    { outcomes: ['ok'], advice: 'a'.repeat(8001), estimatedTimeline: 't' },
-    { outcomes: ['ok'], advice: 'a', estimatedTimeline: 't'.repeat(501) },
+    null, {}, { ...base, essentialSkills: null },
+    { ...base, essentialSkills: { ...base.essentialSkills, technicalSkills: [] } },
+    { ...base, roadmap: [] },
+    { ...base, roadmap: Array.from({ length: 9 }, () => base.roadmap[0]) },
+    { ...base, roadmap: [{ ...base.roadmap[0], title: ' ' }] },
+    { ...base, roadmap: [{ ...base.roadmap[0], milestones: [] }] },
+    { ...base, careerSummary: { ...base.careerSummary, overview: '' } },
+    { ...base, careerSummary: { ...base.careerSummary, nextActions: [] } },
+    { ...base, careerSummary: { ...base.careerSummary, overview: '<script>alert(1)</script>' } },
+    { ...base, estimatedTimeline: 't'.repeat(501) },
   ]) {
     assert.throws(() => validateReport(value), { code: 'AI_INVALID_RESPONSE' });
   }
@@ -226,6 +293,36 @@ test('Gemini wrapper uses GEMINI_MODEL, validates JSON and never retries rejecte
   assert.equal(providerCalls.length, 1);
   assert.equal(request.model, 'gemini-custom-test');
   assert.equal(request.config.responseMimeType, 'application/json');
+
+  providerCalls = [];
+  await ai.generateChildNodes(
+    { label: 'Design Branch', category: 'branch', description: 'Design work' },
+    ['job', 'skill'],
+    [{ label: 'Civil Engineer', category: 'job' }, { label: 'AutoCAD', category: 'skill' }],
+  );
+  assert.equal(providerCalls.length, 1);
+  assert.match(request.contents, /Civil Engineer/);
+  assert.match(request.contents, /AutoCAD/);
+  assert.match(request.contents, /\[JOB\]/);
+  assert.match(request.contents, /\[SKILL\]/);
+  assert.match(request.contents, /do not repeat/i);
+
+  providerCalls = [];
+  generateContent = async (value) => {
+    request = value;
+    return { text: JSON.stringify({ storedMatches: [], newCareers: [] }) };
+  };
+  await ai.generateSkillCareers(
+    [{ _id: 'a'.repeat(24), label: 'React', category: 'skill' }],
+    [{ _id: 'b'.repeat(24), label: 'Software Engineer', description: 'Build apps', skills: [{ _id: 'c'.repeat(24), label: 'React' }] }],
+  );
+  assert.equal(providerCalls.length, 1);
+  assert.equal(request.config.responseSchema.properties.storedMatches.type, 'ARRAY');
+  assert.equal(request.config.responseSchema.properties.newCareers.type, 'ARRAY');
+  assert.match(request.contents, /React/);
+  assert.match(request.contents, /Software Engineer/);
+  assert.match(request.contents, /guaranteed eligibility/i);
+  assert.match(request.contents, /regulated professions/i);
 
   delete process.env.GEMINI_MODEL;
   generateContent = async (value) => {

@@ -10,6 +10,7 @@ import NodeCard from '../components/NodeCard';
 import PathPanel from '../components/PathPanel';
 import NodeDetailPanel from '../components/NodeDetailPanel';
 import SearchBar from '../components/SearchBar';
+import SkillDiscoveryPanel from '../components/SkillDiscoveryPanel';
 import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
@@ -134,12 +135,31 @@ export default function Tree() {
         action={<Button variant="secondary" onClick={() => dispatch(fetchChildren(branchId))}>Retry loading</Button>} />
     );
     if (children.length) return (
-      <div className="option-grid">
-        {children.map(node => (
-          <NodeCard key={node._id} node={node} selected={selectedPath.some(step => step._id === node._id)}
-            onChoose={option => dispatch(addToPath(option))} />
-        ))}
-      </div>
+      <>
+        <div className="option-grid">
+          {children.map(node => (
+            <NodeCard key={node._id} node={node} selected={selectedPath.some(step => step._id === node._id)}
+              onChoose={option => dispatch(addToPath(option))} />
+          ))}
+        </div>
+        {active && (status?.canGenerate || status?.generating || status?.generationError) && (
+          <Card className="workspace-callout workspace-callout--supplemental">
+            <p className="workspace-kicker"><Sparkles size={16} /> More directions</p>
+            <p>Existing options stay available. Ask AI for additional, different next steps after {active.label}.</p>
+            {status.generationError && (
+              <Alert variant="warning" title={aiErrorTitle(status.generationCode, 'Suggestions unavailable')}>
+                {aiErrorDetail(status.generationCode, status.generationError)}
+              </Alert>
+            )}
+            <Button id="generate-children-btn" variant="accent" loading={status.generating}
+              onClick={() => dispatch(generateChildren(active._id))}>
+              {!status.generating && <Sparkles size={16} />}
+              {status.generating ? 'Finding suggestions…'
+                : status.generationError ? 'Retry AI suggestions' : 'Discover more options with AI'}
+            </Button>
+          </Card>
+        )}
+      </>
     );
     if (!active) return (
       <EmptyState icon={Search} title="Find your first step" description="Search for a class, subject, skill or career to begin exploring." />
@@ -209,6 +229,7 @@ export default function Tree() {
               <Suspense fallback={<p role="status" className="workspace-status">Loading career graph…</p>}>
                 <CareerGraph savedViewport={graphViewport} onSaveViewport={setGraphViewport} />
               </Suspense>
+              <SkillDiscoveryPanel />
             </section>
             {pathPanel}
             <NodeDetailPanel node={selectedPath.at(-1) ?? null} children={children} loaded={loaded} status={status}
@@ -226,6 +247,7 @@ export default function Tree() {
               <p className="workspace-kicker"><GitBranch size={15} /> Available options</p>
               <h2 id="options-title">{active ? <>After <span>{active.label}</span></> : 'Choose your starting point'}</h2>
               {options()}
+              <SkillDiscoveryPanel />
             </section>
           </div>
         )}

@@ -4,6 +4,7 @@ import treeReducer from './slices/treeSlice.js';
 import searchReducer from './slices/searchSlice.js';
 import summaryReducer from './slices/summarySlice.js';
 import expertReducer from './slices/expertSlice.js';
+import skillSetReducer from './slices/skillSetSlice.js';
 import { setUnauthorizedHandler } from '../api/axios.js';
 
 const store = configureStore({
@@ -13,6 +14,7 @@ const store = configureStore({
     search: searchReducer,
     summary: summaryReducer,
     experts: expertReducer,
+    skillSet: skillSetReducer,
   },
 });
 

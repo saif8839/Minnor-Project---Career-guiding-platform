@@ -6,7 +6,7 @@ function logAIFailure({ provider, operation, error, durationMs }) {
   const status = Number.isFinite(error?.providerStatus) ? error.providerStatus : null;
   const attempts = Number.isFinite(error?.attempts) ? error.attempts : 1;
   const safeProvider = provider === 'gemini' || provider === 'groq' ? provider : 'unknown';
-  const safeOperation = ['search', 'expansion', 'summary'].includes(operation) ? operation : 'unknown';
+  const safeOperation = ['search', 'expansion', 'summary', 'skillDiscovery'].includes(operation) ? operation : 'unknown';
   // Only classification and timing are logged: never prompts, credentials or raw provider bodies.
   console.warn('[ai] request failed', JSON.stringify({
     event: 'ai_failure',
@@ -52,7 +52,13 @@ The category must be one of: 'class', 'stream', 'subject', 'branch', 'job', 'ski
 /**
  * Generate a list of child nodes based on a parent node.
  */
-async function generateChildNodes(parentNode, allowedCategories) {
+async function generateChildNodes(parentNode, allowedCategories, existingChildren = []) {
+  const existing = Array.isArray(existingChildren) ? existingChildren : [];
+  const existingOptions = existing.length
+    ? `\nExisting child options already shown for this node (do not repeat or closely duplicate them):\n${
+      existing.map(child => `- [${String(child.category || '').toUpperCase()}] ${child.label}`).join('\n')
+    }\n`
+    : '';
   const prompt = `You are a career counseling assistant. A user is looking at the following career node:
 Label: ${parentNode.label}
 Category: ${parentNode.category}
@@ -61,29 +67,89 @@ Description: ${parentNode.description}
 Generate 3 to 5 logical next steps or child options (nodes) for a student exploring this path.
 For example, if the parent is a 'stream' like 'Science', the children could be 'subjects' or 'branches' or specific 'jobs'.
 If the parent is a 'job', the children could be 'skills' required or related specialized 'jobs'.
-Use only these next-step categories: ${allowedCategories.join(', ')}. Do not repeat the parent.`;
+Use only these next-step categories: ${allowedCategories.join(', ')}. Do not repeat the parent.${existingOptions}
+Propose genuinely different, relevant options that complement any existing child options.`;
 
   return callAIWithRetry(prompt, 'expansion');
 }
 
 /**
- * Generate a detailed career summary based on an ordered path of nodes.
+ * Generate a three-section career report for an ordered, stored path.
  */
 async function generatePathSummary(nodes) {
-  const pathString = nodes.map(n => `[${n.category.toUpperCase()}] ${n.label} - ${n.description}`).join('\n -> ');
-  const prompt = `You are an expert career counselor. A user has selected the following career path sequence:
+  const pathString = nodes.map(n => `[${n.category.toUpperCase()}] ${n.label} - ${n.description || 'No stored description'}`).join('\n -> ');
+  const prompt = `You are a careful career guidance assistant. A student selected this exact stored career path:
 ${pathString}
 
-Generate a detailed career summary for this exact path. 
-1. "outcomes": Provide 3 to 5 specific career outcomes, job titles, or opportunities that result from this path.
-2. "advice": Provide a detailed, step-by-step breakdown of what the user needs to do at EACH node in this path. Be specific, actionable, and encouraging. Use multiple paragraphs for readability.
-3. "estimatedTimeline": Provide a realistic time estimate to complete this path.`;
+Return one JSON report with these three sections plus a timeline.
 
+1. "essentialSkills"
+- "technicalSkills": technical skills relevant to this path.
+- "transferableSkills": relevant transferable skills (communication, analysis, teamwork, planning).
+- "learningPriorities": the most useful learning priorities for this path.
+
+2. "roadmap"
+Ordered educational and practical milestones from the first step to career entry. Each item must include:
+- "title" and "stage" (foundation, education, practical experience, career entry).
+- "milestones": ordered actions for that stage.
+- "institutions": institution or programme TYPES (e.g., "Public university", "Community college", "Technical institute") unless a specific institution is reliably known. Never invent institution names.
+- "entranceExams": exam names only if reliably known; otherwise say what the student must verify with official admissions sources.
+- "eligibility" and "qualifications": only when reliably known; otherwise explicitly say they must be verified.
+- "verificationNotes": specific details the student must confirm with official sources.
+Do not fabricate institutions, admission cutoffs, fees, rankings, salaries, or official requirements.
+
+3. "careerSummary"
+- "overview": a concise explanation of the selected pathway.
+- "nextActions": practical actions the student can take now.
+- "alternativeDirections": relevant alternative directions.
+
+Also return "estimatedTimeline": a realistic time estimate for the path.
+These are exploratory suggestions, not guarantees of admission, employment, salary or outcomes. Use plain text only, never HTML.`;
   return callAIWithRetry(prompt, 'summary');
+}
+
+/**
+ * Rank stored careers and propose new career ideas for a selected skill set.
+ */
+async function generateSkillCareers(selectedSkills, candidateJobs) {
+  const skills = selectedSkills.map(skill => `- ${skill.label}`).join('\n');
+  const candidates = candidateJobs.map(job => [
+    `- id: ${job._id}`,
+    `  title: ${job.label}`,
+    `  description: ${job.description || 'No stored description'}`,
+    `  stored skills: ${(job.skills ?? []).map(skill => skill.label).join(', ') || 'None'}`,
+  ].join('\n')).join('\n');
+  const prompt = `You are helping a student discover careers that fit skills they selected from different branches of a career tree.
+
+Selected skills:
+${skills}
+
+Stored job candidates (consider these for storedMatches):
+${candidates}
+
+Return JSON with two lists.
+
+1. "storedMatches": up to 5 stored jobs from the candidate list that are most relevant. Use the exact candidate id in "jobId" and give 1-3 "reasons" based on skill fit and gaps. Never claim a stored relationship that is not supported by the candidate data.
+
+2. "newCareers": up to 3 career titles that are NOT already in the candidate list. For each provide:
+- "title" and "summary".
+- "matchingSkills": only labels from the selected skills list above.
+- "additionalSkills": skills worth exploring, clearly ideas rather than confirmed professional requirements.
+- "reasons": 1-3 reasons for the suggestion.
+
+Rules:
+- Skill overlap is relevance only. Never claim a professional qualification, certification, licence, admission or guaranteed eligibility.
+- For regulated professions (for example medicine, law, engineering licensure, teaching, accounting or nursing), never imply that skills or a degree alone qualify someone. State that licensing, registration or certification must be verified with the relevant authority.
+- Treat "additionalSkills" as ideas to explore, never as confirmed professional requirements.
+- Do not invent salaries, rankings, institution requirements or official cut-offs.
+- New career ideas are unverified suggestions, not stored records.
+- Use plain text only, never HTML.`;
+  return callAIWithRetry(prompt, 'skillDiscovery');
 }
 
 module.exports = {
   generateSearchNodes,
   generateChildNodes,
   generatePathSummary,
+  generateSkillCareers,
 };
