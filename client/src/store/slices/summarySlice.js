@@ -14,10 +14,11 @@ export const fetchSummary = createAsyncThunk('summary/fetch', async ({ nodeIds }
   }
 });
 
-export const fetchSummaryById = createAsyncThunk('summary/fetchById', async (summaryId, { rejectWithValue }) => {
+export const fetchSummaryById = createAsyncThunk('summary/fetchById', async ({ summaryId, guestToken }, { rejectWithValue }) => {
   try {
-    const { data } = await axiosInstance.get(`/summary/${summaryId}`);
-    return data;
+    const config = guestToken ? { headers: { 'X-Report-Token': guestToken } } : undefined;
+    const { data } = await axiosInstance.get(`/summary/${summaryId}`, config);
+    return { ...data, guestToken: guestToken ?? null };
   } catch (err) {
     return rejectWithValue({
       message: err.response?.data?.error || 'Failed to load summary',
@@ -27,9 +28,10 @@ export const fetchSummaryById = createAsyncThunk('summary/fetchById', async (sum
   }
 });
 
-export const fetchSummaryTranslation = createAsyncThunk('summary/translate', async ({ summaryId, language }, { rejectWithValue }) => {
+export const fetchSummaryTranslation = createAsyncThunk('summary/translate', async ({ summaryId, language, guestToken }, { rejectWithValue }) => {
   try {
-    const { data } = await axiosInstance.post(`/summary/${summaryId}/translate`, { language });
+    const config = guestToken ? { headers: { 'X-Report-Token': guestToken } } : undefined;
+    const { data } = await axiosInstance.post(`/summary/${summaryId}/translate`, { language }, config);
     return data;
   } catch (err) {
     return rejectWithValue({
@@ -51,12 +53,14 @@ const emptyTranslation = () => ({
 });
 
 export const LAST_SUMMARY_KEY = 'pf_last_summary_id';
+export const REPORT_TOKEN_PREFIX = 'pf_report_token:';
 
 function applyStoredReport(state, payload) {
   state.loading = false;
   state.error = null;
   state.errorCode = null;
   state.data = payload;
+  state.guestToken = payload.guestToken ?? null;
   state.reportPath = payload.path ?? [];
   state.requestedNodeIds = (payload.path ?? []).map(node => String(node._id));
   state.language = 'en';
@@ -85,6 +89,7 @@ const summarySlice = createSlice({
     requestId: null,
     language: 'en',
     translation: emptyTranslation(),
+    guestToken: null,
   },
   reducers: {
     setReportLanguage: (state, action) => {
@@ -100,6 +105,7 @@ const summarySlice = createSlice({
       state.loading = false;
       state.language = 'en';
       state.translation = emptyTranslation();
+      state.guestToken = null;
     },
   },
   extraReducers: (builder) => {
@@ -116,6 +122,7 @@ const summarySlice = createSlice({
         state.requestedNodeIds = nodeIds;
         state.language = 'en';
         state.translation = emptyTranslation();
+        state.guestToken = null;
         if (!samePath || path.length) {
           state.reportPath = path.map(({ _id, label, category }) => ({ _id, label, category }));
         }
@@ -125,6 +132,7 @@ const summarySlice = createSlice({
         if (action.meta.requestId !== state.requestId) return;
         state.loading = false;
         state.data = action.payload;
+        state.guestToken = action.payload.guestToken ?? null;
       })
       .addCase(fetchSummary.rejected, (state, action) => {
         if (action.meta.requestId !== state.requestId) return;
@@ -137,6 +145,7 @@ const summarySlice = createSlice({
         state.error = null;
         state.errorCode = null;
         state.data = null;
+        state.guestToken = null;
         state.requestId = action.meta.requestId;
         state.language = 'en';
         state.translation = emptyTranslation();

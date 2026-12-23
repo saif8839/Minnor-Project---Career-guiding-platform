@@ -19,20 +19,18 @@ Refuses to run when NODE_ENV=production.`;
 
 async function audit() {
   const [pending, legacy, approved, rejected] = await Promise.all([
-    User.find({ expertStatus: 'pending' }).select('name email').sort({ createdAt: 1 }),
-    User.find({
+    User.countDocuments({ expertStatus: 'pending' }),
+    User.countDocuments({
       role: 'expert',
       $or: [{ expertStatus: 'none' }, { expertStatus: { $exists: false } }],
-    }).select('name email').sort({ createdAt: 1 }),
+    }),
     User.countDocuments({ role: 'expert', expertStatus: 'approved' }),
     User.countDocuments({ expertStatus: 'rejected' }),
   ]);
   console.log(`Approved experts: ${approved}`);
   console.log(`Rejected requests: ${rejected}`);
-  console.log(`Pending requests: ${pending.length}`);
-  for (const user of pending) console.log(`  pending: ${user.email}`);
-  console.log(`Legacy experts without approval (uploads blocked until reviewed): ${legacy.length}`);
-  for (const user of legacy) console.log(`  legacy: ${user.email}`);
+  console.log(`Pending requests: ${pending}`);
+  console.log(`Legacy experts without approval (uploads blocked until reviewed): ${legacy}`);
 }
 
 async function main() {
@@ -60,17 +58,17 @@ async function main() {
   await mongoose.connect(getDatabaseUri(process.env), { serverSelectionTimeoutMS: 10000 });
   const user = await User.findOne({ email });
   if (!user) {
-    console.error(`No account found for ${email}.`);
+    console.error('No matching account found.');
     process.exitCode = 1;
     return;
   }
 
   if (reject) {
     await rejectExpertUser(user);
-    console.log(`Rejected mentor access for ${user.email}.`);
+    console.log('Rejected mentor access.');
   } else {
     await approveExpertUser(user);
-    console.log(`Approved ${user.email} as a mentor.`);
+    console.log('Approved mentor account.');
   }
 }
 

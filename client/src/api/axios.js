@@ -1,23 +1,27 @@
 import axios from 'axios';
 
-const TOKEN_KEY = 'pf_token';
-// Credential failures on these routes are form errors, not expired sessions.
-const CREDENTIAL_ROUTES = ['/auth/login', '/auth/register'];
+// Access tokens live in memory only. The refresh token is an HttpOnly cookie.
+let accessToken = null;
+let refreshPromise = null;
+let unauthorizedHandler = null;
+let sessionRefreshHandler = null;
+// Incremented whenever the in-memory session identity changes (login, logout,
+// refresh, forced clear). Responses started under an older epoch are ignored.
+let authEpoch = 0;
 
-function readToken() {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+const CREDENTIAL_ROUTES = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+
+export function setAccessToken(token) {
+  accessToken = token || null;
+  authEpoch++;
 }
 
-function clearToken() {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // Ignore storage failures; the in-memory session is still cleared by the handler.
-  }
+export function getAccessToken() {
+  return accessToken;
+}
+
+export function getAuthEpoch() {
+  return authEpoch;
 }
 
 export function isCredentialRequest(url = '') {
@@ -28,44 +32,74 @@ export function isCredentialRequest(url = '') {
 const axiosInstance = axios.create({
   baseURL: import.meta.env?.VITE_API_URL || '/api',
   timeout: 40000,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
 
-let unauthorizedHandler = null;
-
-// Registered once by the store so a 401 can clear both the token and Redux state.
+// Registered once by the store so a 401 can clear Redux state.
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
 }
 
-// Attach JWT token to every request, remembering which token it used.
+// Registered once by the store so a silent refresh updates the profile.
+export function setSessionRefreshHandler(handler) {
+  sessionRefreshHandler = handler;
+}
+
+export async function refreshAccessToken() {
+  if (!refreshPromise) {
+    const epoch = authEpoch;
+    refreshPromise = axiosInstance.post('/auth/refresh', {}, { headers: { 'X-CSRF': '1' } })
+      .then(({ data }) => {
+        if (epoch !== authEpoch) {
+          // Logout or a newer sign-in happened while the refresh was in flight.
+          const error = new Error('Session changed while refreshing.');
+          error.code = 'SESSION_SUPERSEDED';
+          throw error;
+        }
+        setAccessToken(data.token);
+        sessionRefreshHandler?.(data);
+        return data;
+      })
+      .finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+}
+
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = readToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (!isCredentialRequest(config.url) && accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
     }
-    config._authToken = token || null;
+    config._authToken = accessToken;
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Handle 401 globally
 axiosInstance.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      const config = error.config || {};
-      const usedToken = config._authToken || null;
-      // Only a 401 for a request that carried the *current* session token invalidates the session.
-      // This ignores failed logins, outdated requests from an earlier session, and unauthenticated calls.
-      if (!isCredentialRequest(config.url) && usedToken && readToken() === usedToken) {
-        clearToken();
-        if (unauthorizedHandler) unauthorizedHandler(usedToken);
-      }
+  async (error) => {
+    const config = error.config || {};
+    const status = error.response?.status;
+    const usedToken = config._authToken || null;
+    if (status !== 401 || config._retry || isCredentialRequest(config.url) ||
+      !usedToken || usedToken !== accessToken) {
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
+    config._retry = true;
+    try {
+      const data = await refreshAccessToken();
+      config.headers = { ...config.headers, Authorization: `Bearer ${data.token}` };
+      return axiosInstance(config);
+    } catch (refreshError) {
+      // A stale refresh must not clear a session established after it started.
+      if (refreshError?.code !== 'SESSION_SUPERSEDED') {
+        setAccessToken(null);
+        unauthorizedHandler?.();
+      }
+      return Promise.reject(refreshError);
+    }
   }
 );
 

@@ -358,7 +358,7 @@ test('report ID navigation restores stored content and cached Hindi without AI',
     }
     throw new Error(`Unexpected request: ${config.url}`);
   };
-  let result = await store.dispatch(fetchSummaryById('s1'));
+  let result = await store.dispatch(fetchSummaryById({ summaryId: 's1' }));
   assert.equal(result.type, 'summary/fetchById/fulfilled');
   let summary = store.getState().summary;
   assert.equal(summary.data.summaryId, 's1');
@@ -369,7 +369,7 @@ test('report ID navigation restores stored content and cached Hindi without AI',
   store.dispatch(setReportLanguage('hi'));
   assert.equal(calls.length, 1, 'cached Hindi needs no additional request');
 
-  await store.dispatch(fetchSummaryById('missing'));
+  await store.dispatch(fetchSummaryById({ summaryId: 'missing' }));
   summary = store.getState().summary;
   assert.equal(summary.errorCode, 'SUMMARY_NOT_FOUND');
 });

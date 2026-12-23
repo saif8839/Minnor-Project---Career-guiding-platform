@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Session = require('../models/Session');
 const { isObjectId } = require('../utils/validation');
 const { isApprovedExpert } = require('../services/expertAccess');
 
@@ -23,11 +24,23 @@ const authMiddleware = async (req, res, next) => {
     return res.status(401).json({ error: 'Your session is invalid. Please sign in again.', code: 'TOKEN_INVALID' });
   }
 
-  if (!isObjectId(decoded?.id)) {
+  // Only session-bound access tokens are accepted. Legacy stateless JWTs
+  // (missing `typ`, `sid` or `sub`) must sign in again instead of falling back.
+  const userId = decoded?.sub;
+  const sessionId = decoded?.sid;
+  if (decoded?.typ !== 'access' || !isObjectId(userId) || !isObjectId(sessionId)) {
     return res.status(401).json({ error: 'Your session is invalid. Please sign in again.', code: 'TOKEN_INVALID' });
   }
   try {
-    const user = await User.findById(decoded.id).select('-password');
+    const now = new Date();
+    const session = await Session.findOne({
+      _id: sessionId, userId, revokedAt: null,
+      expiresAt: { $gt: now }, absoluteExpiresAt: { $gt: now },
+    }).select('_id').lean();
+    if (!session) {
+      return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_REVOKED' });
+    }
+    const user = await User.findById(userId).select('-password');
     if (!user) {
       return res.status(401).json({ error: 'Your session is invalid. Please sign in again.', code: 'TOKEN_INVALID' });
     }

@@ -121,6 +121,11 @@ Server variables are documented in `server/.env.example`:
 | `GROQ_API_KEY` | Server-only Groq key; required when `AI_PROVIDER=groq`; never a Vite variable |
 | `GROQ_MODEL` | Optional Groq model name; default `openai/gpt-oss-120b` |
 | `CLIENT_URL` | Allowed frontend origin (without a path); required in production |
+| `COOKIE_SAME_SITE` | `lax` (default in every environment; preferred same-site deployment), `strict`, or `none` (explicit cross-site opt-in, requires Secure) |
+| `COOKIE_SECURE` | Optional `true`/`false`; production and `COOKIE_SAME_SITE=none` always force `true`, and `false` is rejected with them |
+| `REFRESH_TOKEN_TTL_DAYS` | Sliding refresh-session lifetime; default 30 |
+| `SESSION_ABSOLUTE_TTL_DAYS` | Absolute session lifetime cap; default 90 |
+| `GUEST_REPORT_TTL_DAYS` | Guest report capability expiry; default 30 |
 
 Client `VITE_API_URL` must include `/api` and is baked into the build;
 default `/api`, separate-host example `https://<api-host>/api`.
@@ -198,15 +203,41 @@ default `/api`, separate-host example `https://<api-host>/api`.
 
 ## Authentication and expert approval
 
-- JWTs remain bearer tokens (`Authorization: Bearer ...`, 7-day expiry, unique
-  `jti` per login) stored in `localStorage` as `pf_token`. On startup the client
-  calls `GET /api/auth/me` while showing a restoring state; `ProtectedRoute`
-  does not redirect during that window. A 401 for the current token clears the
-  stored token, Redux auth state and the user-specific frontend slices (tree,
-  summary, search, experts). Failed login/registration responses never clear a
-  session, 401s from outdated requests cannot invalidate a newer token, and
-  network/timeout failures while restoring keep the token and show a retry
-  action instead of treating the credentials as invalid.
+- Access tokens are short-lived session-bound HS256 JWTs (15 minutes by default,
+  `typ: "access"`, `sub`, unique `jti` and `sid`) held only in memory. Legacy
+  stateless JWTs without `typ: "access"` and a valid `sid` are rejected with
+  `TOKEN_INVALID`; there is no stateless fallback, so existing signed-in users
+  must sign in again. Refresh tokens are random, rotated, hashed in MongoDB and
+  delivered only in an HttpOnly `pf_refresh` cookie scoped to `/api/auth`.
+- **Same-site deployment is preferred.** The refresh cookie uses `SameSite=Lax`
+  by default in every environment, including production, and only needs the
+  first-party cookie on the same site (for example the Vite proxy in development
+  or frontend and `/api` behind one production origin/reverse proxy). A
+  cross-site deployment is an explicit opt-in with `COOKIE_SAME_SITE=none`,
+  which forces `Secure`; browsers with third-party cookies blocked may reject
+  that refresh cookie, and the API fails closed (`REFRESH_MISSING`) without
+  issuing an access token. `COOKIE_SECURE=false` is rejected in production and
+  with `SameSite=None`.
+- `POST /api/auth/refresh` and `POST /api/auth/logout` require an allowed
+  `Origin` (or `Referer`) and `X-CSRF: 1`. Refresh rotates the token atomically;
+  a concurrent or out-of-order request with the previous token inside the
+  30-second grace window receives an access token without replacing the winning
+  cookie, and a bounded SHA-256 history (10 hashes) allows delayed tabs without
+  storing plaintext tokens. Reuse of a consumed token outside the grace window
+  revokes the whole session family with `SESSION_REUSED`. Refresh tokens are
+  never returned in JSON bodies.
+- On startup the client calls `POST /api/auth/refresh` while showing a restoring
+  state; `ProtectedRoute` does not redirect during that window. Logout clears
+  the in-memory access token, Redux state, the last report ID and cached guest
+  capability tokens synchronously, before awaiting server revocation. If the
+  logout request fails (for example offline), a persistent pending-logout marker
+  prevents automatic session restoration on reload, the state records a local
+  logout distinct from a server-confirmed revocation, and revocation is retried
+  when the browser comes back online. A confirmed `204` clears the marker and
+  is reflected as `logoutState: "confirmed"`. Failed login/registration
+  responses never clear a session, and 401s from outdated requests cannot
+  invalidate a newer token. In-flight refresh responses are ignored after an
+  explicit logout or a newer sign-in.
 - Registration accepts `name`, `email`, `password` and optional
   `requestExpert: true`. Client-supplied `role` or `expertStatus` values are
   ignored. Emails are trimmed and lowercased. New passwords need at least 8
@@ -218,6 +249,7 @@ default `/api`, separate-host example `https://<api-host>/api`.
   `POST /api/experts/upload`.
 - Auth endpoints return `{ error, code }` for failures and never include password
   hashes. Distinct codes: `TOKEN_MISSING`, `TOKEN_EXPIRED`, `TOKEN_INVALID`,
+  `SESSION_REVOKED`, `REFRESH_MISSING`, `REFRESH_INVALID`, `SESSION_REUSED`,
   `EMAIL_TAKEN`, `INVALID_CREDENTIALS`, `EXPERT_APPROVAL_REQUIRED`,
   `EXPERT_REQUEST_PENDING`, `EXPERT_ALREADY_APPROVED`.
 
@@ -285,8 +317,18 @@ production.
   concurrent requests. Existing legacy siblings are reused unchanged; records
   are never backfilled, merged, rewritten or deleted automatically.
 - A verified bearer token assigns a summary to its account. Omitting
-  `Authorization` creates an anonymous summary; supplying invalid credentials
-  returns 401. Older clients may still send `userId`, but it has no effect.
+  `Authorization` creates an anonymous summary with a one-time guest capability
+  token: only its SHA-256 hash is stored, it expires after
+  `GUEST_REPORT_TTL_DAYS`, and retrieval or translation requires
+  `X-Report-Token`. A summary ObjectId alone is not a guest secret. Owned
+  reports require their owner. Older guest reports without a token hash are no
+  longer accessible by ID alone; operators must migrate or retire them.
+  Older clients may still send `userId`, but it has no effect. On the client the
+  guest capability is kept in the URL fragment (`#report=...`) and
+  `sessionStorage` for reload recovery, never in the query string or server
+  logs; the app sets `strict-origin-when-cross-origin` as its referrer policy,
+  sends no analytics or third-party telemetry, and clears cached guest tokens
+  on logout. Server logs contain only hashed tokens or sanitized metadata.
 - Mentor uploads accept an 11-character YouTube video ID, a `youtu.be` link,
   or a YouTube watch, shorts or embed URL. The API constructs an HTTPS
   `www.youtube.com/embed/…` URL and discards other URL parameters. The directory
@@ -326,10 +368,12 @@ prompts, credentials or raw provider bodies.
 New development/test databases create the schema indexes automatically. The
 index set now includes a `{ parentId: 1, label: 1 }` compound index (covering
 `Node.parentId` lookups and child sorting), the unique partial
-`unique_generated_sibling` index on `{ parentId: 1, generatedKey: 1 }`, and a
-`Summary.userId` index. The partial unique index only includes records with a
-string `generatedKey`, so existing records without that field cannot conflict
-and are not modified.
+`unique_generated_sibling` index on `{ parentId: 1, generatedKey: 1 }`, the
+`Summary.userId` index, and the session indexes below. The partial unique index
+only includes records with a string `generatedKey`, so existing records without
+that field cannot conflict and are not modified. Server-side authorization
+checks session and guest-report expiry explicitly; MongoDB TTL deletion is
+asynchronous cleanup and is not relied on for access control.
 
 In production the server disables automatic index creation and startup checks
 for the partial unique index. If the index is missing, generation is disabled
@@ -349,7 +393,21 @@ db.nodes.createIndex(
   },
 )
 db.summaries.createIndex({ userId: 1 })
+db.sessions.createIndex({ userId: 1 })
+db.sessions.createIndex({ tokenHash: 1 }, { unique: true })
+db.sessions.createIndex({ 'rotatedTokens.tokenHash': 1 })
+db.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 ```
+
+The `sessions` TTL index (`expireAfterSeconds: 0` on `expiresAt`) removes
+expired session records; revoked sessions stay until their `expiresAt` so
+refresh-token reuse can still be detected. Production must have this collection
+and its indexes before enabling the new cookie-based auth flow. Existing
+signed-in users must sign in again after deployment because legacy stateless
+JWTs are rejected; accounts and saved owned reports are unchanged. Legacy guest
+reports created before guest capability hashing have no `guestTokenHash` and
+are no longer accessible by ID alone; operators must migrate them to owned
+reports or let users regenerate them before/after deployment.
 
 Deploy the backend and frontend together: the frontend uses the explicit
 generation routes, preserves stored search matches when AI is unavailable, and
@@ -364,7 +422,11 @@ proxy addresses, leave this unset and configure per-client limits at the edge.
 
 Set `CLIENT_URL` to the exact browser origin (scheme, host, and port) for the
 deployed frontend. Local development also permits `http://localhost:5173`.
-Requests without an `Origin` header are supported. Helmet headers apply to
+Requests without an `Origin` header are supported by CORS; cookie-authenticated
+CSRF checks for refresh/logout accept a matching `Origin` or `Referer` plus
+`X-CSRF: 1`. Prefer serving the frontend and API on the same site so the
+HttpOnly `SameSite=Lax` refresh cookie remains first-party and continues to work
+when browsers block third-party cookies. Helmet headers apply to
 Express responses; if a separate static host sets a CSP on the **frontend
 document**, its `frame-src` must allow `https://www.youtube.com` and its
 `connect-src` must allow the API origin.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   ArrowLeft, ArrowRight, BookOpen, Building2, CheckCircle2, ChevronDown, ChevronUp,
@@ -7,7 +7,8 @@ import {
   ShieldAlert, Sparkles, Target, Users, Wrench,
 } from 'lucide-react';
 import {
-  clearSummary, fetchSummary, fetchSummaryById, fetchSummaryTranslation, LAST_SUMMARY_KEY, setReportLanguage,
+  clearSummary, fetchSummary, fetchSummaryById, fetchSummaryTranslation, LAST_SUMMARY_KEY,
+  REPORT_TOKEN_PREFIX, setReportLanguage,
 } from '../store/slices/summarySlice';
 import { resetTree } from '../store/slices/treeSlice';
 import PathSteps from '../components/PathSteps';
@@ -25,6 +26,18 @@ import { REPORT_LANGUAGES, reportCopy } from '../utils/reportLanguage';
 import './workspace.css';
 
 const TAB_ICONS = { summary: FileText, skills: Wrench, roadmap: Route };
+
+function readSessionToken(id) {
+  try {
+    return id ? sessionStorage.getItem(REPORT_TOKEN_PREFIX + id) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readHashToken(hash) {
+  return new URLSearchParams(String(hash || '').replace(/^#/, '')).get('report');
+}
 
 function SkillGroup({ icon: Icon, title, items }) {
   if (!items.length) return null;
@@ -148,33 +161,43 @@ function RoadmapPanel({ roadmap, copy }) {
 export default function Summary() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { id } = useParams();
   const {
-    data, loading, error, errorCode, requestedNodeIds, reportPath, language, translation,
+    data, loading, error, errorCode, requestedNodeIds, reportPath, language, translation, guestToken: storedGuestToken,
   } = useSelector(s => s.summary);
   const [activeTab, setActiveTab] = useState('summary');
   const [pathOpen, setPathOpen] = useState(false);
+  const authInitialized = useSelector(s => s.auth.initialized);
   const tabRefs = useRef({});
   const requestedReport = useRef(null);
+  const guestToken = storedGuestToken ?? readHashToken(location.hash) ?? readSessionToken(id);
   const retry = () => (id
-    ? dispatch(fetchSummaryById(id))
+    ? dispatch(fetchSummaryById({ summaryId: id, guestToken }))
     : dispatch(fetchSummary({ nodeIds: requestedNodeIds })));
 
   // Direct report navigation loads stored content only; it never regenerates.
+  // Wait for the startup refresh to settle so an owned report request carries
+  // the restored access token instead of being sent as an anonymous guest.
   useEffect(() => {
-    if (!id || requestedReport.current === id) return;
+    if (!id || !authInitialized || requestedReport.current === id) return;
     if (String(data?.summaryId) === id) {
       requestedReport.current = id;
       return;
     }
     requestedReport.current = id;
-    dispatch(fetchSummaryById(id));
-  }, [id, data?.summaryId, dispatch]);
+    dispatch(fetchSummaryById({ summaryId: id, guestToken }));
+  }, [id, authInitialized, data?.summaryId, guestToken, dispatch]);
 
   // Keep the report ID in the URL so refresh and sharing restore the report.
+  // Guest capability tokens stay in the fragment, which is never sent to the server.
   useEffect(() => {
-    if (!id && data?.summaryId) navigate(`/summary/${data.summaryId}`, { replace: true });
-  }, [id, data?.summaryId, navigate]);
+    if (!data?.summaryId) return;
+    const desiredPath = `/summary/${data.summaryId}`;
+    const desiredHash = data.guestToken ? `#report=${encodeURIComponent(data.guestToken)}` : '';
+    if (location.pathname === desiredPath && (!desiredHash || location.hash === desiredHash)) return;
+    navigate(`${desiredPath}${desiredHash}`, { replace: true });
+  }, [data?.summaryId, data?.guestToken, location.pathname, location.hash, navigate]);
 
   // My Path compatibility: restore the last report when no report is in memory.
   useEffect(() => {
@@ -192,10 +215,12 @@ export default function Summary() {
     if (!data?.summaryId) return;
     try {
       localStorage.setItem(LAST_SUMMARY_KEY, data.summaryId);
+      if (data.guestToken) sessionStorage.setItem(REPORT_TOKEN_PREFIX + data.summaryId, data.guestToken);
+      else sessionStorage.removeItem(REPORT_TOKEN_PREFIX + data.summaryId);
     } catch {
       // Storage failures do not affect the open report.
     }
-  }, [data?.summaryId]);
+  }, [data?.summaryId, data?.guestToken]);
 
   useEffect(() => {
     if (!id || errorCode !== 'SUMMARY_NOT_FOUND') return;
@@ -206,6 +231,7 @@ export default function Summary() {
     }
   }, [id, errorCode]);
 
+  const waitingForAuth = !authInitialized && !data && !error;
   const cachedTranslation = translation.data &&
     String(translation.summaryId) === String(data?.summaryId) ? translation.data : null;
   const translated = language === 'hi' ? cachedTranslation : null;
@@ -219,14 +245,14 @@ export default function Summary() {
   const roadmap = Array.isArray(view?.roadmap) ? view.roadmap : [];
 
   const retryTranslation = () => {
-    if (data?.summaryId) dispatch(fetchSummaryTranslation({ summaryId: data.summaryId, language: 'hi' }));
+    if (data?.summaryId) dispatch(fetchSummaryTranslation({ summaryId: data.summaryId, language: 'hi', guestToken }));
   };
 
   function chooseLanguage(nextLanguage) {
     dispatch(setReportLanguage(nextLanguage));
     if (nextLanguage === 'hi' && data?.summaryId && !cachedTranslation &&
       !translation.loading && !translation.error) {
-      dispatch(fetchSummaryTranslation({ summaryId: data.summaryId, language: 'hi' }));
+      dispatch(fetchSummaryTranslation({ summaryId: data.summaryId, language: 'hi', guestToken }));
     }
   }
 
@@ -254,7 +280,7 @@ export default function Summary() {
           <p>A closer look at your selected pathway, its timeline and where it could lead.</p>
         </header>
 
-        {!loading && !data && (error ? (
+        {!loading && !waitingForAuth && !data && (error ? (
           <ErrorState title="Your report couldn’t be generated" description={error}
             action={(id || requestedNodeIds?.length > 0) && <Button onClick={retry}>Retry summary</Button>} />
         ) : (
@@ -263,7 +289,7 @@ export default function Summary() {
             action={<Link className={buttonClasses()} to="/tree">Explore career options <ArrowRight size={16} /></Link>} />
         ))}
 
-        {(loading || data) && (
+        {(loading || waitingForAuth || data) && (
           <div className="report-layout">
             <Card as="aside" className="path-panel report-path-panel" aria-labelledby="report-path">
               <div className="panel-heading">

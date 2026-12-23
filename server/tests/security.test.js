@@ -13,6 +13,7 @@ const Expert = require('../models/Expert');
 const Summary = require('../models/Summary');
 const User = require('../models/User');
 const ai = require('../utils/ai');
+const { accessTokenFor } = require('./helpers/auth');
 
 const id = () => new mongoose.Types.ObjectId().toString();
 const suppliedId = id();
@@ -55,7 +56,7 @@ before(async () => {
   leaf = await Node.create({ label: 'Teaching', category: 'job', parentId: child._id });
   mentor = await User.create({ name: 'Reviewed Mentor', email: 'mentor@example.test',
     password: 'Fixture123', role: 'expert', expertStatus: 'approved' });
-  token = jwt.sign({ id: mentor.id }, process.env.JWT_SECRET);
+  token = await accessTokenFor(mentor);
 });
 after(async () => {
   await mongoose.disconnect();
@@ -116,7 +117,8 @@ test('summary HTTP smoke: a connected search-started path keeps its response sha
   for (const authenticated of [false, true]) {
     const response = await call('/summary', { body, headers: authenticated ? { Authorization: `Bearer ${token}` } : {} });
     assert.equal(response.status, 200);
-    const { summaryId, ...report } = response.body;
+    const { summaryId, guestToken, ...report } = response.body;
+    assert.equal(authenticated ? guestToken : typeof guestToken, authenticated ? undefined : 'string');
     assert.deepEqual(report, { pathLabel: 'Biology → Teaching', essentialSkills: { technicalSkills: ['Teaching'], transferableSkills: ['Communication'], learningPriorities: ['Practice'] },
       roadmap: [{
         title: 'Teaching', stage: 'Career entry', milestones: ['Practice.'],
@@ -132,7 +134,7 @@ test('summary HTTP smoke: a connected search-started path keeps its response sha
   }
   const count = await Summary.countDocuments();
   const calls = generations;
-  const expired = jwt.sign({ id: mentor.id }, process.env.JWT_SECRET, { expiresIn: -1 });
+  const expired = await accessTokenFor(mentor, { expiresIn: '-1s' });
   for (const authorization of ['', 'Basic test', 'Bearer invalid', `Bearer ${expired}`]) {
     assert.equal((await call('/summary', { body, headers: { Authorization: authorization } })).status, 401);
   }

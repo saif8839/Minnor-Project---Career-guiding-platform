@@ -1,44 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const storage = new Map();
-globalThis.localStorage = {
-  getItem: (key) => (storage.has(key) ? storage.get(key) : null),
-  setItem: (key, value) => storage.set(key, String(value)),
-  removeItem: (key) => storage.delete(key),
-};
-
 const {
   default: reducer,
   restoreSession,
   loginUser,
   logout,
+  logoutRevocationConfirmed,
+  logoutRevocationPending,
   setCredentials,
 } = await import('../src/store/slices/authSlice.js');
 
 const initial = () => reducer(undefined, { type: '@@init' });
 
-test('authentication starts uninitialized before the session is restored', () => {
+test('authentication starts uninitialized with no persisted token', () => {
   const state = initial();
   assert.equal(state.initialized, false);
   assert.equal(state.status, 'idle');
   assert.equal(state.isAuthenticated, false);
+  assert.equal(state.token, null);
   assert.equal(state.user, null);
   assert.equal(state.restoreFailed, false);
+  assert.equal(state.logoutState, 'idle');
+  assert.equal(state.logoutPending, false);
 });
 
 test('session restoration exposes a loading status then restores the profile', () => {
-  const restoring = reducer(
-    { ...initial(), token: 'token-1', isAuthenticated: true },
-    restoreSession.pending()
-  );
+  const restoring = reducer(initial(), restoreSession.pending('request-1'));
   assert.equal(restoring.status, 'restoring');
   assert.equal(restoring.initialized, false);
 
   const restored = reducer(restoring, restoreSession.fulfilled({
     user: { id: 'u1', name: 'Restored User', email: 'a@b.co', role: 'student', expertStatus: 'none' },
     token: 'token-1',
-  }));
+  }, 'request-1', undefined));
   assert.equal(restored.status, 'ready');
   assert.equal(restored.initialized, true);
   assert.equal(restored.isAuthenticated, true);
@@ -47,97 +42,74 @@ test('session restoration exposes a loading status then restores the profile', (
   assert.equal(restored.restoreFailed, false);
 });
 
-test('an invalid session clears the token, storage and user state', () => {
-  storage.set('pf_token', 'expired-token');
-  const signedIn = reducer(initial(), setCredentials({
-    user: { id: 'u1', name: 'Expired User', role: 'student' },
-    token: 'expired-token',
-  }));
-  assert.equal(storage.get('pf_token'), 'expired-token');
-
-  const rejected = reducer(signedIn, restoreSession.rejected(null, 'test-request', undefined, {
+test('an invalid session clears the token and user state', () => {
+  const restoring = reducer(initial(), restoreSession.pending('request-2'));
+  const rejected = reducer(restoring, restoreSession.rejected(null, 'request-2', undefined, {
     status: 401,
     code: 'TOKEN_EXPIRED',
-    usedToken: 'expired-token',
   }));
   assert.equal(rejected.initialized, true);
   assert.equal(rejected.isAuthenticated, false);
   assert.equal(rejected.user, null);
   assert.equal(rejected.token, null);
   assert.equal(rejected.restoreFailed, false);
-  assert.equal(storage.has('pf_token'), false);
 });
 
-test('a network failure during restoration keeps the token and marks a retryable failure', () => {
-  storage.set('pf_token', 'kept-token');
-  const signedIn = reducer(initial(), setCredentials({
-    user: { id: 'u1', name: 'Offline User', role: 'student' },
-    token: 'kept-token',
+test('a pending explicit logout blocks automatic restoration without showing an error', () => {
+  const restoring = reducer(initial(), restoreSession.pending('request-logout'));
+  const blocked = reducer(restoring, restoreSession.rejected(null, 'request-logout', undefined, {
+    status: null,
+    code: 'LOGOUT_PENDING',
+    message: 'Signed out on this device.',
   }));
-  const rejected = reducer(signedIn, restoreSession.rejected(null, 'test-request', undefined, {
+  assert.equal(blocked.initialized, true);
+  assert.equal(blocked.status, 'ready');
+  assert.equal(blocked.isAuthenticated, false);
+  assert.equal(blocked.user, null);
+  assert.equal(blocked.token, null);
+  assert.equal(blocked.restoreFailed, false);
+  assert.equal(blocked.error, null);
+  assert.equal(blocked.logoutState, 'local');
+  assert.equal(blocked.logoutPending, true);
+});
+
+test('a network failure during restoration is retryable without a persisted token', () => {
+  const restoring = reducer(initial(), restoreSession.pending('request-3'));
+  const rejected = reducer(restoring, restoreSession.rejected(null, 'request-3', undefined, {
     status: 503,
     code: 'SESSION_CHECK_FAILED',
-    usedToken: 'kept-token',
   }));
   assert.equal(rejected.initialized, true);
   assert.equal(rejected.isAuthenticated, false);
-  assert.equal(rejected.token, 'kept-token');
+  assert.equal(rejected.token, null);
   assert.equal(rejected.restoreFailed, true);
   assert.ok(rejected.error);
-  assert.equal(storage.get('pf_token'), 'kept-token');
 });
 
-test('a stale restore rejection does not clear a newer session', () => {
-  storage.set('pf_token', 'new-token');
-  const signedIn = reducer(initial(), setCredentials({
+test('a stale restore cannot overwrite a newer session', () => {
+  const restoring = reducer(initial(), restoreSession.pending('old-request'));
+  const signedIn = reducer(restoring, setCredentials({
     user: { id: 'u3', name: 'New User', role: 'student' },
     token: 'new-token',
   }));
-  const stale = reducer(signedIn, restoreSession.rejected(null, 'old-request', undefined, {
+  const staleRejection = reducer(signedIn, restoreSession.rejected(null, 'old-request', undefined, {
     status: 401,
     code: 'TOKEN_EXPIRED',
-    usedToken: 'old-token',
   }));
-  assert.equal(stale.isAuthenticated, true);
-  assert.equal(stale.token, 'new-token');
-  assert.equal(stale.user.name, 'New User');
-  assert.equal(storage.get('pf_token'), 'new-token');
-});
+  assert.equal(staleRejection.isAuthenticated, true);
+  assert.equal(staleRejection.token, 'new-token');
+  assert.equal(staleRejection.user.name, 'New User');
 
-test('a stale tokenless restore does not overwrite a newer authenticated session', () => {
-  storage.set('pf_token', 'new-token');
-  const signedIn = reducer(initial(), setCredentials({
-    user: { id: 'u3', name: 'New User', role: 'student' },
-    token: 'new-token',
-  }));
-  const stale = reducer(signedIn, restoreSession.rejected(null, 'old-request', undefined, {
-    code: 'TOKEN_MISSING',
-    status: null,
-    usedToken: null,
-  }));
-  assert.equal(stale.isAuthenticated, true);
-  assert.equal(stale.token, 'new-token');
-  assert.equal(stale.user.name, 'New User');
-  assert.equal(storage.get('pf_token'), 'new-token');
-});
-
-test('a stale restore response does not overwrite a newer session', () => {
-  storage.set('pf_token', 'new-token');
-  const signedIn = reducer(initial(), setCredentials({
-    user: { id: 'u3', name: 'New User', role: 'student' },
-    token: 'new-token',
-  }));
-  const stale = reducer(signedIn, restoreSession.fulfilled({
+  const staleResponse = reducer(signedIn, restoreSession.fulfilled({
     user: { id: 'u1', name: 'Old User', role: 'expert', expertStatus: 'approved' },
     token: 'old-token',
-  }));
-  assert.equal(stale.token, 'new-token');
-  assert.equal(stale.user.name, 'New User');
-  assert.equal(stale.role, 'student');
+  }, 'old-request', undefined));
+  assert.equal(staleResponse.token, 'new-token');
+  assert.equal(staleResponse.user.name, 'New User');
+  assert.equal(staleResponse.role, 'student');
 });
 
 test('a failed login keeps its authentication error message', () => {
-  storage.clear();
   const failed = reducer(initial(), loginUser.rejected(null, 'test-request', undefined, {
     message: 'Invalid email or password.',
     code: 'INVALID_CREDENTIALS',
@@ -150,7 +122,58 @@ test('a failed login keeps its authentication error message', () => {
   assert.equal(failed.errorCode, 'INVALID_CREDENTIALS');
 });
 
-test('login sets the role and logout clears stored credentials', () => {
+test('local logout state is distinct from a confirmed server revocation', () => {
+  const loggedIn = reducer(initial(), setCredentials({
+    token: 'session-token',
+    user: { id: 'u4', name: 'Session User', role: 'student' },
+  }));
+  const local = reducer(loggedIn, logout({ pending: true }));
+  assert.equal(local.isAuthenticated, false);
+  assert.equal(local.logoutState, 'local');
+  assert.equal(local.logoutPending, true);
+
+  const stillPending = reducer(local, logoutRevocationPending());
+  assert.equal(stillPending.logoutState, 'local');
+  assert.equal(stillPending.logoutPending, true);
+
+  const confirmed = reducer(stillPending, logoutRevocationConfirmed());
+  assert.equal(confirmed.logoutState, 'confirmed');
+  assert.equal(confirmed.logoutPending, false);
+  assert.equal(confirmed.isAuthenticated, false);
+
+  const localOnly = reducer(loggedIn, logout());
+  assert.equal(localOnly.logoutState, 'local');
+  assert.equal(localOnly.logoutPending, false);
+});
+
+test('a successful login resets local logout state and pending revocation', () => {
+  const pending = reducer(initial(), logout({ pending: true }));
+  const loggedIn = reducer(pending, loginUser.fulfilled({
+    token: 'fresh-token',
+    user: { id: 'u5', name: 'Fresh User', role: 'student' },
+  }));
+  assert.equal(loggedIn.logoutState, 'idle');
+  assert.equal(loggedIn.logoutPending, false);
+  assert.equal(loggedIn.isAuthenticated, true);
+});
+
+test('a late restore rejection cannot overwrite a newer authenticated session', () => {
+  const restoring = reducer(initial(), restoreSession.pending('old-request'));
+  const newer = reducer(restoring, setCredentials({
+    token: 'newer-token',
+    user: { id: 'u6', name: 'Newer User', role: 'expert', expertStatus: 'approved' },
+  }));
+  assert.equal(newer.restoreRequestId, null);
+  const staleRejected = reducer(newer, restoreSession.rejected(null, 'old-request', undefined, {
+    status: 401,
+    code: 'TOKEN_EXPIRED',
+  }));
+  assert.equal(staleRejected.token, 'newer-token');
+  assert.equal(staleRejected.user.name, 'Newer User');
+  assert.equal(staleRejected.isAuthenticated, true);
+});
+
+test('login sets the role and logout clears the in-memory credentials', () => {
   const loggedIn = reducer(initial(), loginUser.fulfilled({
     token: 'login-token',
     user: { id: 'u2', name: 'Mentor', role: 'expert', expertStatus: 'approved' },
@@ -158,12 +181,12 @@ test('login sets the role and logout clears stored credentials', () => {
   assert.equal(loggedIn.isAuthenticated, true);
   assert.equal(loggedIn.role, 'expert');
   assert.equal(loggedIn.user.expertStatus, 'approved');
+  assert.equal(loggedIn.token, 'login-token');
 
-  storage.set('pf_token', 'login-token');
   const loggedOut = reducer(loggedIn, logout());
   assert.equal(loggedOut.isAuthenticated, false);
   assert.equal(loggedOut.user, null);
   assert.equal(loggedOut.role, null);
+  assert.equal(loggedOut.token, null);
   assert.equal(loggedOut.restoreFailed, false);
-  assert.equal(storage.has('pf_token'), false);
 });

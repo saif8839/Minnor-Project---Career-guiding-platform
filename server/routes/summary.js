@@ -7,6 +7,7 @@ const { AIRequestError } = require('../utils/aiRequest');
 const { optionalAuth } = require('../middleware/authMiddleware');
 const { limitGeneration } = require('../middleware/rateLimits');
 const { isObjectId, validateFields, ValidationError } = require('../utils/validation');
+const { guestTokenExpiry, hashToken, randomToken, tokensMatch } = require('../utils/session');
 
 // POST /api/summary
 router.post('/', optionalAuth, async (req, res, next) => {
@@ -48,13 +49,17 @@ router.post('/', optionalAuth, async (req, res, next) => {
     report = generateFallbackReport(ordered);
   }
   const { legacyFormat, ...sections } = report;
+  const guestToken = req.user ? null : randomToken();
   const summary = await Summary.create({
     userId: req.user?._id ?? null, nodePath: ordered.map(node => node._id),
     pathLabel, ...sections, legacyFormat: Boolean(legacyFormat), fallback: fallback || null,
+    guestTokenHash: guestToken ? hashToken(guestToken) : null,
+    guestTokenExpiresAt: guestToken ? guestTokenExpiry() : null,
   });
   res.json({
     pathLabel, ...sections, ...(legacyFormat && { legacyFormat: true }),
     summaryId: summary._id, contentVersion: summary.contentVersion ?? 1,
+    ...(guestToken && { guestToken }),
     ...(fallback && { fallback }),
   });
 });
@@ -71,8 +76,16 @@ function storedTranslation(summary, language, contentVersion) {
     item.language === language && item.contentVersion === contentVersion);
 }
 
-function canAccessSummary(summary, user) {
-  return !summary?.userId || String(summary.userId) === String(user?._id);
+function canAccessSummary(summary, user, guestToken) {
+  if (summary?.userId) return String(summary.userId) === String(user?._id);
+  // Legacy guest reports without a hashed token are not made public again.
+  if (!summary?.guestTokenHash || !guestToken) return false;
+  if (summary.guestTokenExpiresAt && summary.guestTokenExpiresAt <= new Date()) return false;
+  return tokensMatch(guestToken, summary.guestTokenHash);
+}
+
+function reportToken(req) {
+  return typeof req.headers['x-report-token'] === 'string' ? req.headers['x-report-token'] : null;
 }
 
 function summaryPayload(summary, path = []) {
@@ -102,10 +115,10 @@ router.post('/:id/translate', optionalAuth, async (req, res, next) => {
   const { language } = req.body ?? {};
   if (language !== 'hi') throw new ValidationError('Only Hindi translation is supported.', 'UNSUPPORTED_LANGUAGE');
   if (!isObjectId(req.params.id)) throw new ValidationError('Invalid summary ID.', 'INVALID_OBJECT_ID');
-  const summary = await Summary.findById(req.params.id);
+  const summary = await Summary.findById(req.params.id).select('+guestTokenHash');
   if (!summary) return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
   // Guest summaries remain capability-accessible; owned summaries require their owner.
-  if (!canAccessSummary(summary, req.user)) {
+  if (!canAccessSummary(summary, req.user, reportToken(req))) {
     return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
   }
   const contentVersion = summary.contentVersion ?? 1;
@@ -146,8 +159,8 @@ router.post('/:id/translate', optionalAuth, async (req, res, next) => {
 // Direct report access. This returns stored content only and never regenerates.
 router.get('/:id', optionalAuth, async (req, res) => {
   if (!isObjectId(req.params.id)) throw new ValidationError('Invalid summary ID.', 'INVALID_OBJECT_ID');
-  const summary = await Summary.findById(req.params.id);
-  if (!summary || !canAccessSummary(summary, req.user)) {
+  const summary = await Summary.findById(req.params.id).select('+guestTokenHash');
+  if (!summary || !canAccessSummary(summary, req.user, reportToken(req))) {
     return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
   }
   const nodeIds = summary.nodePath.map(String);

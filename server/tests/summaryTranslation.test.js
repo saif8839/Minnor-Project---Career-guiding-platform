@@ -26,6 +26,8 @@ const Node = require('../models/Node');
 const Summary = require('../models/Summary');
 const User = require('../models/User');
 const { collectReportStrings } = require('../utils/reportTranslation');
+const { hashToken } = require('../utils/session');
+const { accessTokenFor } = require('./helpers/auth');
 
 function englishReport() {
   return {
@@ -104,7 +106,7 @@ async function api(t, env = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await response.text();
-    return { status: response.status, body: text ? JSON.parse(text) : null };
+    return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
   };
 }
 
@@ -140,8 +142,9 @@ test('one explicit request translates the whole report and caches by report, ver
   assert.equal(response.status, 200);
   assert.equal(response.body.contentVersion, 1);
   const summaryId = response.body.summaryId;
+  const guestToken = response.body.guestToken;
 
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 200);
   assert.equal(response.body.cached, false);
   assert.equal(response.body.language, 'hi');
@@ -157,7 +160,7 @@ test('one explicit request translates the whole report and caches by report, ver
   assert.deepEqual(savedAfterTranslation.careerSummary, englishReport().careerSummary);
   assert.equal(savedAfterTranslation.estimatedTimeline, englishReport().estimatedTimeline);
 
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 200);
   assert.equal(response.body.cached, true);
   assert.equal(translationCalls, 1);
@@ -165,7 +168,7 @@ test('one explicit request translates the whole report and caches by report, ver
 
   // A new content version invalidates the cached translation.
   await Summary.updateOne({ _id: summaryId }, { $set: { contentVersion: 2 } });
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 200);
   assert.equal(response.body.cached, false);
   assert.equal(response.body.contentVersion, 2);
@@ -192,8 +195,8 @@ test('owned reports require their owner while guest reports remain accessible', 
   const other = await User.create({
     name: 'Other User', email: 'other@example.test', password: 'Fixture123', role: 'student',
   });
-  const ownerToken = jwt.sign({ id: owner.id }, process.env.JWT_SECRET);
-  const otherToken = jwt.sign({ id: other.id }, process.env.JWT_SECRET);
+  const ownerToken = await accessTokenFor(owner);
+  const otherToken = await accessTokenFor(other);
   let response = await call('/summary', {
     body: { nodeIds: [root.id, child.id] },
     headers: { Authorization: `Bearer ${ownerToken}` },
@@ -230,7 +233,8 @@ test('owned reports require their owner while guest reports remain accessible', 
   // A guest report is a capability URL and needs no account.
   response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
   const guestId = response.body.summaryId;
-  response = await call(`/summary/${guestId}/translate`, { body: { language: 'hi' } });
+  const guestToken = response.body.guestToken;
+  response = await call(`/summary/${guestId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 200);
   assert.equal(translationCalls, 2);
 });
@@ -240,31 +244,32 @@ test('invalid or failed translations are never persisted and can be retried', as
   const [root, child] = await path();
   let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
   const summaryId = response.body.summaryId;
+  const guestToken = response.body.guestToken;
 
   translationImpl = async () => { throw new AIRequestError('AI_RATE_LIMITED'); };
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 503);
   assert.equal(response.body.code, 'AI_RATE_LIMITED');
   assert.equal((await Summary.findById(summaryId)).translations.length, 0);
 
   translationImpl = async () => translationsWith('estimatedTimeline', '5 वर्ष');
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 502);
   assert.equal(response.body.code, 'AI_INVALID_RESPONSE');
   assert.equal((await Summary.findById(summaryId)).translations.length, 0);
 
   translationImpl = async () => translationsWith('roadmap.0.entranceExams.0', 'इंजीनियरिंग प्रवेश परीक्षा');
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 502);
   assert.equal((await Summary.findById(summaryId)).translations.length, 0);
 
   translationImpl = async () => ({ translations: translationsFor().translations.slice(0, -1) });
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 502);
   assert.equal((await Summary.findById(summaryId)).translations.length, 0);
 
   translationImpl = async () => translationsFor();
-  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 200);
   assert.equal(response.body.cached, false);
   assert.equal(translationCalls, 5);
@@ -309,9 +314,9 @@ test('stored reports are retrievable by ID with owner and guest rules', async (t
   const other = await User.create({
     name: 'Other Reader', email: 'other-reader@example.test', password: 'Fixture123', role: 'student',
   });
-  const ownerToken = jwt.sign({ id: owner.id }, process.env.JWT_SECRET);
-  const otherToken = jwt.sign({ id: other.id }, process.env.JWT_SECRET);
-  const expiredToken = jwt.sign({ id: owner.id }, process.env.JWT_SECRET, { expiresIn: -1 });
+  const ownerToken = await accessTokenFor(owner);
+  const otherToken = await accessTokenFor(other);
+  const expiredToken = await accessTokenFor(owner, { expiresIn: '-1s' });
 
   let response = await call('/summary', {
     body: { nodeIds: [root.id, child.id] },
@@ -352,18 +357,79 @@ test('stored reports are retrievable by ID with owner and guest rules', async (t
   // Guest reports keep capability access without an account.
   response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
   const guestId = response.body.summaryId;
-  response = await call(`/summary/${guestId}`);
+  const guestToken = response.body.guestToken;
+  response = await call(`/summary/${guestId}`, { headers: { 'X-Report-Token': guestToken } });
   assert.equal(response.status, 200);
   assert.equal(response.body.summaryId, guestId);
+  response = await call(`/summary/${guestId}`);
+  assert.equal(response.status, 404, 'ObjectId alone is not a guest capability');
+  response = await call(`/summary/${guestId}`, { headers: { 'X-Report-Token': 'wrong-token' } });
+  assert.equal(response.status, 404);
+  await Summary.updateOne({ _id: guestId }, { $set: { guestTokenExpiresAt: new Date(Date.now() - 1000) } });
+  response = await call(`/summary/${guestId}`, { headers: { 'X-Report-Token': guestToken } });
+  assert.equal(response.status, 404, 'expired guest capability');
+  const callsBeforeExpiredTranslation = translationCalls;
+  response = await call(`/summary/${guestId}/translate`, {
+    body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken },
+  });
+  assert.equal(response.status, 404, 'expired guest capability cannot translate');
+  assert.equal(translationCalls, callsBeforeExpiredTranslation);
+
+  // Legacy guest reports without a stored token hash are not made public again.
+  const legacyGuest = await Summary.create({
+    userId: null, nodePath: [root._id], pathLabel: 'Legacy Guest', ...englishReport(),
+  });
+  response = await call(`/summary/${legacyGuest._id}`);
+  assert.equal(response.status, 404);
 
   // Fallback status is stored and returned by direct access.
   summaryImpl = async () => { throw new AIRequestError('AI_UNAVAILABLE'); };
   response = await call('/summary', { body: { nodeIds: [root.id] } });
   summaryImpl = async () => englishReport();
   assert.equal(response.body.fallback, 'AI_UNAVAILABLE');
-  response = await call(`/summary/${response.body.summaryId}`);
+  response = await call(`/summary/${response.body.summaryId}`, {
+    headers: { 'X-Report-Token': response.body.guestToken },
+  });
   assert.equal(response.status, 200);
   assert.equal(response.body.fallback, 'AI_UNAVAILABLE');
+});
+
+test('guest capability tokens are hashed at rest and never appear in logs or echoed responses', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.map(String).join(' '));
+  try {
+    summaryImpl = async () => { throw new AIRequestError('AI_UNAVAILABLE'); };
+    let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+    assert.equal(response.status, 200);
+    const guestToken = response.body.guestToken;
+    const summaryId = response.body.summaryId;
+    assert.equal(typeof guestToken, 'string');
+    assert.ok(guestToken.length >= 32);
+
+    const saved = await Summary.findById(summaryId).select('+guestTokenHash');
+    assert.notEqual(saved.guestTokenHash, guestToken);
+    assert.equal(saved.guestTokenHash, hashToken(guestToken));
+    assert.ok(saved.guestTokenExpiresAt instanceof Date && saved.guestTokenExpiresAt > new Date());
+
+    response = await call(`/summary/${summaryId}`, { headers: { 'X-Report-Token': guestToken } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(JSON.stringify(response.body).includes(guestToken), false);
+    assert.equal(JSON.stringify(response.body).includes(saved.guestTokenHash), false);
+
+    const denied = await call(`/summary/${summaryId}`, { headers: { 'X-Report-Token': 'wrong-token' } });
+    assert.equal(denied.status, 404);
+    for (const line of warnings) {
+      assert.equal(line.includes(guestToken), false);
+      assert.equal(line.includes(saved.guestTokenHash), false);
+    }
+  } finally {
+    console.warn = originalWarn;
+    summaryImpl = async () => englishReport();
+  }
 });
 
 test('translation requests share the existing AI quota and cache hits do not consume it', async (t) => {
@@ -372,12 +438,12 @@ test('translation requests share the existing AI quota and cache hits do not con
   const [root, child] = await path();
   const first = await setup('/summary', { body: { nodeIds: [root.id, child.id] } });
   const second = await setup('/summary', { body: { nodeIds: [root.id, child.id] } });
-  let response = await call(`/summary/${first.body.summaryId}/translate`, { body: { language: 'hi' } });
+  let response = await call(`/summary/${first.body.summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': first.body.guestToken } });
   assert.equal(response.status, 200);
-  response = await call(`/summary/${first.body.summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${first.body.summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': first.body.guestToken } });
   assert.equal(response.status, 200);
   assert.equal(response.body.cached, true);
-  response = await call(`/summary/${second.body.summaryId}/translate`, { body: { language: 'hi' } });
+  response = await call(`/summary/${second.body.summaryId}/translate`, { body: { language: 'hi' }, headers: { 'X-Report-Token': second.body.guestToken } });
   assert.equal(response.status, 429);
   assert.equal(response.body.code, 'RATE_LIMITED');
 });

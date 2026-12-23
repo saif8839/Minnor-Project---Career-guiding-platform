@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const { getDatabaseUri } = require('../config/database');
 const { AIRequestError } = require('../utils/aiRequest');
+const { accessTokenFor } = require('./helpers/auth');
 
 const ai = require('../utils/ai');
 let searchCalls = 0;
@@ -404,7 +405,7 @@ test('summary validates output, caches successes, keeps verified ownership and f
   const user = await User.create({
     name: 'Summary User', email: 'summary@example.test', password: 'Fixture123', role: 'student',
   });
-  const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET);
+  const token = await accessTokenFor(user);
   let receivedPath;
   summaryImpl = async (nodes) => {
     receivedPath = nodes.map(n => n.label);
@@ -418,7 +419,7 @@ test('summary validates output, caches successes, keeps verified ownership and f
 
   let response = await call('/summary', { body: { nodeIds: [root.id, child.id], userId: new mongoose.Types.ObjectId().toString() } });
   assert.equal(response.status, 200);
-  assert.deepEqual(Object.keys(response.body).sort(), ['careerSummary', 'contentVersion', 'essentialSkills', 'estimatedTimeline', 'pathLabel', 'roadmap', 'summaryId']);
+  assert.deepEqual(Object.keys(response.body).sort(), ['careerSummary', 'contentVersion', 'essentialSkills', 'estimatedTimeline', 'guestToken', 'pathLabel', 'roadmap', 'summaryId']);
   assert.equal(summaryCalls, 1);
   assert.deepEqual(receivedPath, ['Sum Class', 'Sum Stream']);
   assert.equal((await Summary.findById(response.body.summaryId)).userId, null);

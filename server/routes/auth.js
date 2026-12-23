@@ -1,9 +1,14 @@
 const router = require('express').Router();
-const crypto = require('node:crypto');
-const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const Session = require('../models/Session');
 const { authMiddleware } = require('../middleware/authMiddleware');
+const { requireCookieCsrf } = require('../middleware/csrf');
 const { publicUser, isApprovedExpert } = require('../services/expertAccess');
+const {
+  DAY_MS, REFRESH_COOKIE, REFRESH_GRACE_MS, absoluteDays, refreshDays, randomToken, hashToken,
+  parseCookies, setRefreshCookie, clearRefreshCookie, signAccessToken,
+} = require('../utils/session');
 const {
   ValidationError,
   validateFields,
@@ -13,16 +18,32 @@ const {
   validateNewPassword,
 } = require('../utils/validation');
 
-const signToken = (user) =>
-  jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
-    algorithm: 'HS256',
-    expiresIn: '7d',
-    // Distinct login tokens let clients ignore stale responses from older sessions.
-    jwtid: crypto.randomUUID(),
-  });
+// A real bcrypt comparison for unknown emails keeps failed-login timing similar.
+const DUMMY_HASH = '$2b$12$EKaL9EXuu9WUiJGJdMKrWOlgxMdPNOdIRq5aLXtk0UvOtuTpAR.02';
+const ROTATED_TOKEN_HISTORY = 10;
 
 function sendValidationError(res, err) {
   return res.status(err.status || 400).json({ error: err.message, code: err.code || 'VALIDATION_ERROR' });
+}
+
+async function startSession(user, res) {
+  const raw = randomToken();
+  const now = new Date();
+  const absoluteExpiresAt = new Date(now.getTime() + absoluteDays() * DAY_MS);
+  const expiresAt = new Date(Math.min(now.getTime() + refreshDays() * DAY_MS, absoluteExpiresAt.getTime()));
+  const session = await Session.create({
+    userId: user._id,
+    tokenHash: hashToken(raw),
+    expiresAt,
+    absoluteExpiresAt,
+    lastUsedAt: now,
+  });
+  setRefreshCookie(res, raw, expiresAt);
+  return session;
+}
+
+function authPayload(user, session) {
+  return { token: signAccessToken(user, session._id), user: publicUser(user) };
 }
 
 // POST /api/auth/register
@@ -39,7 +60,7 @@ router.post('/register', async (req, res) => {
     const password = validateNewPassword(body.password);
     const requestExpert = body.requestExpert === true;
 
-    const existing = await User.findOne({ email });
+    const existing = await User.findOne({ email }).select('_id');
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists.', code: 'EMAIL_TAKEN' });
     }
@@ -52,7 +73,8 @@ router.post('/register', async (req, res) => {
       expertStatus: requestExpert ? 'pending' : 'none',
     });
 
-    return res.status(201).json({ token: signToken(user), user: publicUser(user) });
+    const session = await startSession(user, res);
+    return res.status(201).json(authPayload(user, session));
   } catch (err) {
     if (err instanceof ValidationError) return sendValidationError(res, err);
     if (err.code === 11000) {
@@ -70,20 +92,104 @@ router.post('/login', async (req, res) => {
     const email = validateEmail(body.email);
     const password = validateLoginPassword(body.password);
 
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid email or password.', code: 'INVALID_CREDENTIALS' });
-    }
-    const valid = await user.comparePassword(password);
-    if (!valid) {
+    const user = await User.findOne({ email }).select('+password');
+    const valid = user
+      ? await user.comparePassword(password)
+      : await bcrypt.compare(password, DUMMY_HASH);
+    if (!user || !valid) {
       return res.status(401).json({ error: 'Invalid email or password.', code: 'INVALID_CREDENTIALS' });
     }
 
-    return res.json({ token: signToken(user), user: publicUser(user) });
+    const session = await startSession(user, res);
+    return res.json(authPayload(user, session));
   } catch (err) {
     if (err instanceof ValidationError) return sendValidationError(res, err);
     return res.status(500).json({ error: 'Sign in failed. Please try again.', code: 'LOGIN_FAILED' });
   }
+});
+
+// POST /api/auth/refresh
+// Rotates the refresh token. A concurrent duplicate within the grace window
+// receives a fresh access token without overwriting the winner's cookie.
+router.post('/refresh', requireCookieCsrf, async (req, res) => {
+  const raw = parseCookies(req.headers.cookie)[REFRESH_COOKIE];
+  if (!raw) return res.status(401).json({ error: 'Your session has expired.', code: 'REFRESH_MISSING' });
+  const now = new Date();
+  const currentHash = hashToken(raw);
+  const nextRaw = randomToken();
+  const nextHash = hashToken(nextRaw);
+
+  const current = await Session.findOne({
+    tokenHash: currentHash, revokedAt: null,
+    expiresAt: { $gt: now }, absoluteExpiresAt: { $gt: now },
+  });
+  if (current) {
+    const nextExpiry = new Date(Math.min(now.getTime() + refreshDays() * DAY_MS, current.absoluteExpiresAt.getTime()));
+    const rotated = await Session.findOneAndUpdate(
+      {
+        _id: current._id, tokenHash: currentHash, revokedAt: null,
+        expiresAt: { $gt: now }, absoluteExpiresAt: { $gt: now },
+      },
+      {
+        $set: { tokenHash: nextHash, lastUsedAt: now, expiresAt: nextExpiry },
+        $push: {
+          rotatedTokens: {
+            $each: [{ tokenHash: currentHash, rotatedAt: now }],
+            $slice: -ROTATED_TOKEN_HISTORY,
+          },
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (rotated) {
+      const user = await User.findById(rotated.userId).select('-password');
+      if (!user) {
+        await Session.updateOne({ _id: rotated._id }, { $set: { revokedAt: now } });
+        clearRefreshCookie(res);
+        return res.status(401).json({ error: 'Your session is invalid.', code: 'SESSION_INVALID' });
+      }
+      setRefreshCookie(res, nextRaw, rotated.expiresAt);
+      return res.json(authPayload(user, rotated));
+    }
+  }
+
+  // A concurrent or out-of-order request may present a token that was rotated
+  // moments ago (the losing request never overwrites the winner's cookie).
+  const previous = await Session.findOne({
+    'rotatedTokens.tokenHash': currentHash, revokedAt: null,
+    expiresAt: { $gt: now }, absoluteExpiresAt: { $gt: now },
+  });
+  if (previous) {
+    const entry = previous.rotatedTokens.find(item => item.tokenHash === currentHash);
+    const elapsed = entry ? now.getTime() - entry.rotatedAt.getTime() : Infinity;
+    if (elapsed <= REFRESH_GRACE_MS) {
+      const user = await User.findById(previous.userId).select('-password');
+      if (user) return res.json(authPayload(user, previous));
+      await Session.updateOne({ _id: previous._id }, { $set: { revokedAt: now } });
+    } else {
+      // Reuse of a consumed refresh token outside the grace window: revoke the
+      // whole session family so a stolen copy cannot keep refreshing.
+      await Session.updateOne({ _id: previous._id, revokedAt: null }, { $set: { revokedAt: now } });
+      clearRefreshCookie(res);
+      return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_REUSED' });
+    }
+  }
+  clearRefreshCookie(res);
+  return res.status(401).json({ error: 'Your session has expired.', code: 'REFRESH_INVALID' });
+});
+
+// POST /api/auth/logout
+router.post('/logout', requireCookieCsrf, async (req, res) => {
+  const raw = parseCookies(req.headers.cookie)[REFRESH_COOKIE];
+  if (raw) {
+    const hash = hashToken(raw);
+    await Session.updateMany(
+      { $or: [{ tokenHash: hash }, { 'rotatedTokens.tokenHash': hash }], revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+    );
+  }
+  clearRefreshCookie(res);
+  return res.status(204).end();
 });
 
 // GET /api/auth/me

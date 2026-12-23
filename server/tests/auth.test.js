@@ -118,12 +118,13 @@ test('existing short legacy passwords still sign in', async () => {
   assert.equal(login.status, 200);
 });
 
-test('invalid, expired and orphaned JWTs are rejected with distinct codes', async () => {
+test('legacy stateless, malformed, expired and orphaned JWTs are rejected with distinct codes', async () => {
   const email = unique();
   const registered = await call('POST', '/auth/register', {
     body: { name: 'Token Tester', email, password: PASSWORD },
   });
   const userId = registered.body.user.id;
+  const sessionId = jwt.decode(registered.body.token).sid;
 
   const missing = await call('GET', '/auth/me');
   assert.equal(missing.status, 401);
@@ -133,15 +134,58 @@ test('invalid, expired and orphaned JWTs are rejected with distinct codes', asyn
   assert.equal(invalid.status, 401);
   assert.equal(invalid.body.code, 'TOKEN_INVALID');
 
-  const expiredToken = jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '-1s' });
-  const expired = await call('GET', '/auth/me', { token: expiredToken });
-  assert.equal(expired.status, 401);
-  assert.equal(expired.body.code, 'TOKEN_EXPIRED');
+  // Previous releases signed stateless tokens with only `id`. They must not
+  // fall back to unbound access; those users have to sign in again.
+  const legacyIdToken = jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  let response = await call('GET', '/auth/me', { token: legacyIdToken });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'TOKEN_INVALID');
 
-  const orphanToken = jwt.sign({ id: new mongoose.Types.ObjectId() }, process.env.JWT_SECRET, { expiresIn: '7d' });
-  const orphan = await call('GET', '/auth/me', { token: orphanToken });
-  assert.equal(orphan.status, 401);
-  assert.equal(orphan.body.code, 'TOKEN_INVALID');
+  const noTypeToken = jwt.sign(
+    { sub: userId, sid: new mongoose.Types.ObjectId().toString() },
+    process.env.JWT_SECRET, { expiresIn: '7d' },
+  );
+  response = await call('GET', '/auth/me', { token: noTypeToken });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'TOKEN_INVALID');
+
+  const noSessionToken = jwt.sign(
+    { sub: userId, typ: 'access' },
+    process.env.JWT_SECRET, { expiresIn: '7d' },
+  );
+  response = await call('GET', '/auth/me', { token: noSessionToken });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'TOKEN_INVALID');
+
+  const wrongTypeToken = jwt.sign(
+    { sub: userId, sid: sessionId, typ: 'refresh' },
+    process.env.JWT_SECRET, { expiresIn: '7d' },
+  );
+  response = await call('GET', '/auth/me', { token: wrongTypeToken });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'TOKEN_INVALID');
+
+  const expiredToken = jwt.sign(
+    { sub: userId, sid: sessionId, typ: 'access' },
+    process.env.JWT_SECRET, { expiresIn: '-1s' },
+  );
+  response = await call('GET', '/auth/me', { token: expiredToken });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'TOKEN_EXPIRED');
+
+  const unknownSessionToken = jwt.sign(
+    { sub: userId, sid: new mongoose.Types.ObjectId().toString(), typ: 'access' },
+    process.env.JWT_SECRET, { expiresIn: '15m' },
+  );
+  response = await call('GET', '/auth/me', { token: unknownSessionToken });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'SESSION_REVOKED');
+
+  // A session whose user was removed is invalid too.
+  await User.deleteOne({ _id: userId });
+  response = await call('GET', '/auth/me', { token: registered.body.token });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'TOKEN_INVALID');
 });
 
 test('authentication restoration returns the stored profile and role', async () => {

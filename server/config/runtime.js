@@ -61,6 +61,22 @@ function validateRuntimeConfig(env = process.env) {
     throw new ConfigurationError('CLIENT_URL is required in production.');
   }
   if (env.CLIENT_URL) validateClientOrigin(env.CLIENT_URL);
+  const sameSite = env.COOKIE_SAME_SITE?.toLowerCase();
+  if (env.COOKIE_SAME_SITE && !['lax', 'strict', 'none'].includes(sameSite)) {
+    throw new ConfigurationError('COOKIE_SAME_SITE must be lax, strict or none.');
+  }
+  if (env.COOKIE_SECURE !== undefined && !['true', 'false'].includes(env.COOKIE_SECURE)) {
+    throw new ConfigurationError('COOKIE_SECURE must be true or false.');
+  }
+  if (env.COOKIE_SECURE === 'false' && (mode === 'production' || sameSite === 'none')) {
+    throw new ConfigurationError('COOKIE_SECURE=false is not allowed in production or with COOKIE_SAME_SITE=none.');
+  }
+  for (const name of ['REFRESH_TOKEN_TTL_DAYS', 'SESSION_ABSOLUTE_TTL_DAYS', 'GUEST_REPORT_TTL_DAYS']) {
+    if (env[name] !== undefined) {
+      const value = Number(env[name]);
+      if (!Number.isFinite(value) || value <= 0) throw new ConfigurationError(`${name} must be a positive number.`);
+    }
+  }
   return { mode };
 }
 

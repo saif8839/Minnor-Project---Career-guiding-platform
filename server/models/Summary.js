@@ -44,6 +44,8 @@ const summarySchema = new mongoose.Schema(
     estimatedTimeline: { type: String },
     contentVersion: { type: Number, default: 1 },
     fallback: { type: String, default: null },
+    guestTokenHash: { type: String, default: null, select: false },
+    guestTokenExpiresAt: { type: Date, default: null },
     translations: [translationSchema],
     legacyFormat: { type: Boolean, default: false },
     // Retained so summaries saved before the three-section redesign stay readable.

@@ -35,9 +35,10 @@ function createApp(env = process.env) {
   });
   app.use(cors({
     origin: [...origins], credentials: true, methods: ['GET', 'HEAD', 'POST'],
-    allowedHeaders: ['Authorization', 'Content-Type'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-CSRF', 'X-Report-Token'],
     exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'X-Can-Generate'],
   }));
+  app.locals.allowedOrigins = [...origins];
   app.use('/api', createLimit('API', env.API_RATE_LIMIT, 180, 1));
   app.use('/api/auth', createLimit('authentication', env.AUTH_RATE_LIMIT, 40, 15));
   app.locals.aiLimiter = createLimit('AI', env.AI_RATE_LIMIT, 10, 1);
