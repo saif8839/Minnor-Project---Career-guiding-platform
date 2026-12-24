@@ -84,7 +84,7 @@
 .report-translation-status { margin-bottom: 1rem; color: var(--color-text-secondary); font-size: .85rem; }
 .report-translation-detail { margin-top: .35rem; color: var(--color-text-muted); font-size: .76rem; }
 .report-content[lang="hi"], .report-estimate [lang="hi"], .report-path-panel [lang="hi"] {
-  font-family: "Inter Variable", "Nirmala UI", "Mangal", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Noto Sans Devanagari", "Inter Variable", "Nirmala UI", "Mangal", ui-sans-serif, system-ui, sans-serif;
   line-height: 1.75; letter-spacing: normal;
 }
 .report-content[lang="hi"] h2, .report-content[lang="hi"] h3, .report-content[lang="hi"] h4,

@@ -1,0 +1,18 @@
+Font attribution — Noto Sans Devanagari
+=======================================
+
+Family:        Noto Sans Devanagari
+Provider:      Google (Google Fonts)
+License:       SIL Open Font License, Version 1.1 (see LICENSE.txt)
+Source:        https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari
+Copyright:     2014-2023 Google LLC, with Reserved Font Name "Noto Sans Devanagari"
+
+Subset included: Devanagari (U+0900-097F and related Devanagari blocks)
+Format:        WOFF2 (variable, wght axis)
+File:          NotoSansDevanagari[wght].woff2
+
+Usage in PathFinder 2.0:
+This font is loaded only for Devanagari (Hindi) report content via
+unicode-range and font-display: swap. English typography (Inter and
+Space Grotesk) is unchanged. No external font requests are made; the
+font is self-hosted under client/public/fonts/notans-devanagari/.
