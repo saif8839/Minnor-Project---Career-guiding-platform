@@ -260,7 +260,7 @@ function GraphView({ savedViewport, onSaveViewport }) {
           nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
           panOnDrag zoomOnScroll zoomOnPinch zoomOnDoubleClick
           minZoom={0.25} maxZoom={2}
-          colorMode="dark" proOptions={{ hideAttribution: true }}
+          colorMode="dark"
           ariaLabelConfig={{ 'node.a11yDescription.default': 'Click to explore this career option' }}>
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="#574044" />
           <GraphControls activeId={activeId} maximized={maximized}
