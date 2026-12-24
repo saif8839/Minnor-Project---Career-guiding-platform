@@ -48,7 +48,7 @@ export default function Wordmark({ className = '', size = 'md', asLink = false }
       <span
         className={`pf-logo-text font-display ${textSize} font-bold tracking-[-0.03em] text-text-primary`}
       >
-        Path<span className="text-coral">Finder</span>
+        Career<span className="text-coral">Path</span>
       </span>
     </>
   );
