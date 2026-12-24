@@ -20,7 +20,7 @@ export default function Privacy() {
         <header className="workspace-header">
           <p className="workspace-kicker"><ShieldCheck size={16} aria-hidden="true" /> Privacy and AI data</p>
           <h1 id="privacy-title">Privacy notice</h1>
-          <p>What PathFinder collects, how AI requests are processed, how long data is kept and how to delete it.</p>
+          <p>What CareerPath collects, how AI requests are processed, how long data is kept and how to delete it.</p>
           <p className="mt-3 text-xs text-text-muted">Last updated: {PRIVACY_LAST_UPDATED}</p>
         </header>
 

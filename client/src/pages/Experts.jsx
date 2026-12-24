@@ -167,7 +167,7 @@ export default function Experts() {
               <Badge variant="outline" size="sm" icon={FlaskConical}>
                 Demonstration profile
               </Badge>
-              <span>Sample content included with PathFinder.</span>
+              <span>Sample content included with CareerPath.</span>
             </span>
             <span className="mentor-legend__item">
               <Badge variant="success" size="sm" icon={ShieldCheck}>

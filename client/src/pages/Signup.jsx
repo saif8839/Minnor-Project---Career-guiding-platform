@@ -90,7 +90,7 @@ export default function Signup() {
           Begin where <span className="auth-title-accent">curiosity leads.</span>
         </>
       }
-      lede="Set up a PathFinder account to explore career pathways and learn from mentors who have walked the path."
+      lede="Set up a CareerPath account to explore career pathways and learn from mentors who have walked the path."
       footer={
         <>
           Already have an account? <Link to="/login">Sign in</Link>

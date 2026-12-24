@@ -64,7 +64,7 @@ export default function Login() {
       lede="Sign in to explore where your interests could lead and hear from mentors who have walked the path."
       footer={
         <>
-          New to PathFinder? <Link to="/signup">Create an account</Link>
+          New to CareerPath? <Link to="/signup">Create an account</Link>
         </>
       }
     >

@@ -7,7 +7,7 @@ export const PRIVACY_SECTIONS = [
     id: 'what-we-collect',
     title: 'What we collect and why',
     paragraphs: [
-      'PathFinder uses a small set of data to run the career explorer and mentor directory.',
+      'CareerPath uses a small set of data to run the career explorer and mentor directory.',
     ],
     items: [
       'Account details: your name, email address, a hashed password, role and mentor approval status. We use these to sign you in, keep your account secure and show the right options.',
@@ -49,7 +49,7 @@ export const PRIVACY_SECTIONS = [
     paragraphs: [
       'We use one essential HttpOnly refresh-session cookie (pf_refresh) to keep you signed in. It is scoped to the API and protected by SameSite and CSRF checks. Access tokens are kept in memory and are not stored in localStorage.',
       'Your browser may also keep the last report ID in localStorage and a guest report capability token in sessionStorage so a refresh can reopen the report. Anyone with a guest report link can open or delete that guest report until it expires.',
-      'PathFinder does not use advertising or third-party analytics/tracking cookies or pixels, and we do not sell personal data.',
+      'CareerPath does not use advertising or third-party analytics/tracking cookies or pixels, and we do not sell personal data.',
     ],
   },
   {
@@ -65,7 +65,7 @@ export const PRIVACY_SECTIONS = [
     id: 'younger-users',
     title: 'Younger users',
     paragraphs: [
-      'If you are under 18, or under the age of majority where you live, use PathFinder with a parent, guardian or teacher. Avoid entering personal contact details, school ID numbers, addresses, phone numbers, passwords or other sensitive information. Ask a parent or guardian before creating an account or uploading a mentor profile. Mentor video uploads are reviewed before publication.',
+      'If you are under 18, or under the age of majority where you live, use CareerPath with a parent, guardian or teacher. Avoid entering personal contact details, school ID numbers, addresses, phone numbers, passwords or other sensitive information. Ask a parent or guardian before creating an account or uploading a mentor profile. Mentor video uploads are reviewed before publication.',
     ],
   },
   {
@@ -78,6 +78,6 @@ export const PRIVACY_SECTIONS = [
 ];
 
 export const PRIVACY_TEXT = [
-  'PathFinder privacy notice',
+  'CareerPath privacy notice',
   ...PRIVACY_SECTIONS.flatMap(section => [section.title, ...(section.paragraphs ?? []), ...(section.items ?? [])]),
 ].join(' ');

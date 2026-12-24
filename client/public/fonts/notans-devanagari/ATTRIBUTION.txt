@@ -11,7 +11,7 @@ Subset included: Devanagari (U+0900-097F and related Devanagari blocks)
 Format:        WOFF2 (variable, wght axis)
 File:          NotoSansDevanagari[wght].woff2
 
-Usage in PathFinder 2.0:
+Usage in CareerPath 2.0:
 This font is loaded only for Devanagari (Hindi) report content via
 unicode-range and font-display: swap. English typography (Inter and
 Space Grotesk) is unchanged. No external font requests are made; the

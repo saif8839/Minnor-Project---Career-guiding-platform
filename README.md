@@ -1,6 +1,6 @@
-# PathFinder – Career Counselling Application
+# CareerPath – Career Counselling Application
 
-PathFinder is a modern, full-stack career guidance application. It features an interactive career tree that maps out educational pathways from 10th Class to specific job roles and skills, personalized career roadmap generation, and a directory of expert mentors.
+CareerPath is a modern, full-stack career guidance application. It features an interactive career tree that maps out educational pathways from 10th Class to specific job roles and skills, personalized career roadmap generation, and a directory of expert mentors.
 
 ## Tech Stack
 * **Frontend**: React, Vite, Redux Toolkit, React Router, Tailwind CSS v4.

@@ -131,7 +131,7 @@ export default function Navbar() {
           <Link
             to="/"
             onClick={closeMenu}
-            aria-label="PathFinder home"
+            aria-label="CareerPath home"
             className={`nav-brand rounded-md transition-opacity hover:opacity-90 ${focusRing}`}
           >
             <Wordmark />
