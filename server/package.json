@@ -8,6 +8,7 @@
     "dev": "nodemon dev.js",
     "seed": "node seed.js",
     "approve-expert": "node scripts/approve-expert.js",
+    "purge-expired": "node scripts/purge-expired.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "keywords": [],

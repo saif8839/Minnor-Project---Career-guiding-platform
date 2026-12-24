@@ -4,6 +4,8 @@ const { generateSkillCareers } = require('../utils/ai');
 const { validateSkillDiscovery, labelKey } = require('../utils/aiOutput');
 const { isObjectId, validateFields, ValidationError } = require('../utils/validation');
 const { limitGeneration } = require('../middleware/rateLimits');
+const { optionalAuth } = require('../middleware/authMiddleware');
+const { reserveAiQuota } = require('../services/aiQuota');
 
 const MAX_SELECTED_SKILLS = 8;
 const MAX_CANDIDATE_JOBS = 80;
@@ -154,12 +156,13 @@ router.post('/matches', async (req, res) => {
 
 // Explicit AI discovery. The model may rank stored jobs and propose new titles,
 // but only stored job IDs and selected-skill labels are trusted afterwards.
-router.post('/discover', limitGeneration, async (req, res) => {
+router.post('/discover', optionalAuth, limitGeneration, async (req, res) => {
   const selected = await loadSelection(req.body);
   const jobs = await loadJobs();
   const key = `skill-discovery:${selected.map(skill => String(skill._id)).sort().join(',')}`;
   const result = await req.app.locals.generate(key, async () =>
-    validateSkillDiscovery(await generateSkillCareers(selected, jobs), selected, jobs));
+    validateSkillDiscovery(await generateSkillCareers(selected, jobs), selected, jobs),
+  () => reserveAiQuota(req));
   const allowed = new Set(result.storedMatches.map(match => match.jobId));
   const reasonsById = new Map(result.storedMatches.map(match => [match.jobId, match.reasons]));
   const rankById = new Map(result.storedMatches.map((match, index) => [match.jobId, index]));

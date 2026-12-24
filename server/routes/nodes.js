@@ -6,6 +6,8 @@ const { isObjectId, ValidationError, validateFields } = require('../utils/valida
 const { insertGeneratedNodes, expansionPolicy } = require('../utils/generatedNodes');
 const { validateSuggestions, labelKey } = require('../utils/aiOutput');
 const { limitGeneration } = require('../middleware/rateLimits');
+const { optionalAuth } = require('../middleware/authMiddleware');
+const { reserveAiQuota } = require('../services/aiQuota');
 
 router.param('id', async (req, res, next, id) => {
   if (!isObjectId(id)) throw new ValidationError('Invalid node ID.', 'INVALID_OBJECT_ID');
@@ -38,7 +40,7 @@ async function storedChildren(req, res, next) {
 }
 
 router.get('/:id', storedChildren);
-router.post('/:id/generate', storedChildren, limitGeneration, async (req, res) => {
+router.post('/:id/generate', storedChildren, optionalAuth, limitGeneration, async (req, res) => {
   const parent = res.locals.node;
   const existingChildren = res.locals.children;
   const { categories, excluded } = res.locals.policy;
@@ -54,7 +56,7 @@ router.post('/:id/generate', storedChildren, limitGeneration, async (req, res) =
   const nodes = await req.app.locals.generate(`children:${parent._id}:${snapshot}`, async () => {
     const output = await generateChildNodes(parent, categories, existingForPrompt);
     return insertGeneratedNodes(validateSuggestions(output, categories, excludedKeys), parent._id);
-  });
+  }, () => reserveAiQuota(req));
   res.json(nodes);
 });
 

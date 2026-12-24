@@ -4,18 +4,20 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
   ArrowLeft, ArrowRight, BookOpen, Building2, CheckCircle2, ChevronDown, ChevronUp,
   Clock3, Compass, FileText, GraduationCap, ListChecks, Route, RotateCcw,
-  ShieldAlert, Sparkles, Target, Users, Wrench,
+  ShieldAlert, Sparkles, Target, Trash2, Users, Wrench,
 } from 'lucide-react';
 import {
-  clearSummary, fetchSummary, fetchSummaryById, fetchSummaryTranslation, LAST_SUMMARY_KEY,
-  REPORT_TOKEN_PREFIX, setReportLanguage,
+  clearSummary, clearSummaryDeleteError, deleteSummary, fetchSummary, fetchSummaryById,
+  fetchSummaryTranslation, LAST_SUMMARY_KEY, REPORT_TOKEN_PREFIX, setReportLanguage,
 } from '../store/slices/summarySlice';
 import { resetTree } from '../store/slices/treeSlice';
+import AiPrivacyNote from '../components/AiPrivacyNote';
 import PathSteps from '../components/PathSteps';
 import Alert from '../components/ui/Alert';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import Dialog from '../components/ui/Dialog';
 import { Skeleton, SkeletonText } from '../components/ui/Skeleton';
 import { EmptyState, ErrorState } from '../components/ui/States';
 import { buttonClasses } from '../utils/buttonClasses';
@@ -164,10 +166,13 @@ export default function Summary() {
   const location = useLocation();
   const { id } = useParams();
   const {
-    data, loading, error, errorCode, requestedNodeIds, reportPath, language, translation, guestToken: storedGuestToken,
+    data, loading, error, errorCode, requestedNodeIds, reportPath, language, translation,
+    guestToken: storedGuestToken, deleting, deleteError,
   } = useSelector(s => s.summary);
+  const isAuthenticated = useSelector(s => s.auth.isAuthenticated);
   const [activeTab, setActiveTab] = useState('summary');
   const [pathOpen, setPathOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const authInitialized = useSelector(s => s.auth.initialized);
   const tabRefs = useRef({});
   const requestedReport = useRef(null);
@@ -270,6 +275,26 @@ export default function Summary() {
     navigate('/');
   }
 
+  function openDeleteDialog() {
+    if (deleteError) dispatch(clearSummaryDeleteError());
+    setDeleteOpen(true);
+  }
+
+  function closeDeleteDialog() {
+    if (deleting) return;
+    setDeleteOpen(false);
+    if (deleteError) dispatch(clearSummaryDeleteError());
+  }
+
+  async function deleteReport() {
+    if (!data?.summaryId || deleting) return;
+    const result = await dispatch(deleteSummary({ summaryId: data.summaryId, guestToken }));
+    if (deleteSummary.fulfilled.match(result)) {
+      setDeleteOpen(false);
+      navigate('/tree', { replace: true });
+    }
+  }
+
   return (
     <div className="career-workspace">
       <div className="workspace-shell">
@@ -341,6 +366,7 @@ export default function Summary() {
                       <p className="report-translation-detail">{aiErrorDetail(translation.code, translation.error)}</p>
                     </Alert>
                   )}
+                  <AiPrivacyNote className="mb-5" />
                   {data.fallback ? (
                     <Alert variant="warning" title={aiErrorTitle(data.fallback, 'AI guidance is unavailable')} className="mb-5"
                       actions={<Button id="retry-summary-btn" variant="secondary" size="sm" loading={loading} onClick={retry}>
@@ -386,6 +412,12 @@ export default function Summary() {
                     <Link className={buttonClasses()} to="/experts"><GraduationCap size={16} /> {copy.meetMentors}</Link>
                     <Link className={buttonClasses({ variant: 'secondary' })} to={explorerPathForSummary(requestedNodeIds)}>{copy.continueExploring} <ArrowRight size={16} /></Link>
                     <Button variant="ghost" onClick={startOver}><RotateCcw size={15} /> {copy.startOver}</Button>
+                    {data.summaryId && (isAuthenticated || guestToken) && (
+                      <Button variant="danger" id="delete-report-btn" onClick={openDeleteDialog}>
+                        <Trash2 size={15} aria-hidden="true" /> Delete report
+                      </Button>
+                    )}
+                    <Link className={buttonClasses({ variant: 'ghost' })} to="/privacy">Privacy notice</Link>
                   </div>
                 </>
               ) : (
@@ -400,6 +432,37 @@ export default function Summary() {
           </div>
         )}
       </div>
+
+      <Dialog
+        open={deleteOpen}
+        onClose={closeDeleteDialog}
+        size="sm"
+        title="Delete this report?"
+        description="This permanently removes the saved report and any Hindi translation."
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeDeleteDialog} disabled={deleting}>Cancel</Button>
+            <Button variant="danger" onClick={deleteReport} loading={deleting} id="confirm-delete-report-btn">
+              {!deleting && <Trash2 size={15} aria-hidden="true" />}
+              {deleting ? 'Deleting report...' : 'Delete report'}
+            </Button>
+          </>
+        }
+      >
+        {deleteError && (
+          <Alert variant="danger" title="Report not deleted" className="mb-4">
+            {deleteError}
+          </Alert>
+        )}
+        <p className="text-body-sm text-text-secondary">
+          Shared career-map nodes and the selected path are not deleted. This cannot be undone.
+        </p>
+        {guestToken && (
+          <p className="mt-2 text-body-sm text-text-secondary">
+            Anyone using the old guest link will lose access to this report.
+          </p>
+        )}
+      </Dialog>
     </div>
   );
 }

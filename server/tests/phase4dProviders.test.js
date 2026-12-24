@@ -428,8 +428,10 @@ test('dynamic search persists deduplicated Groq nodes, explores branches, shares
   groqHandler = async (url, options) => {
     const body = JSON.parse(options.body);
     const name = body.response_format.json_schema.name;
+    assert.equal(body.messages[0].role, 'system');
+    const instructions = body.messages[0].content;
     const prompt = body.messages[1].content;
-    if (name === 'career_nodes' && prompt.includes('searched for')) {
+    if (name === 'career_nodes' && instructions.includes('searched for')) {
       return groqReply({
         nodes: [
           nodeSuggestion({ label: '  Sustainable   Fashion Designer ', category: 'job' }),
@@ -438,7 +440,7 @@ test('dynamic search persists deduplicated Groq nodes, explores branches, shares
         ],
       });
     }
-    if (name === 'career_nodes' && prompt.includes('looking at the following career node')) {
+    if (name === 'career_nodes' && instructions.includes('looking at a stored career node')) {
       return groqReply({
         nodes: [
           nodeSuggestion({ label: 'Circular Materials', category: 'skill' }),

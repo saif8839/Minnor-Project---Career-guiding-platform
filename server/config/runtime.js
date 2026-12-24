@@ -77,6 +77,14 @@ function validateRuntimeConfig(env = process.env) {
       if (!Number.isFinite(value) || value <= 0) throw new ConfigurationError(`${name} must be a positive number.`);
     }
   }
+  for (const name of ['AI_QUOTA_USER_LIMIT', 'AI_QUOTA_GUEST_LIMIT', 'AI_QUOTA_GLOBAL_LIMIT', 'AI_QUOTA_WINDOW_HOURS']) {
+    if (env[name] !== undefined && env[name] !== '') {
+      const value = Number(env[name]);
+      if (!Number.isSafeInteger(value) || value < 1) {
+        throw new ConfigurationError(`${name} must be a positive integer.`);
+      }
+    }
+  }
   return { mode };
 }
 

@@ -271,14 +271,17 @@ function getGeminiClient(apiKey) {
   return geminiClient;
 }
 
-async function callGemini({ prompt, kind, signal, env }) {
+async function callGemini({ system, user, kind, signal, env }) {
   const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) throw new AIRequestError('AI_AUTH_FAILED');
   const response = await getGeminiClient(apiKey).models.generateContent({
     model: env.GEMINI_MODEL || 'gemini-flash-latest',
-    contents: prompt,
+    // Provider-level role separation: instructions stay in systemInstruction,
+    // untrusted stored/user data stays in contents.
+    contents: user,
     config: {
       abortSignal: signal,
+      systemInstruction: system,
       httpOptions: { timeout: providerTimeout(kind), retryOptions: { attempts: 1 } },
       responseMimeType: 'application/json',
       responseSchema: kind === 'summary' ? summarySchema
@@ -296,7 +299,7 @@ async function callGemini({ prompt, kind, signal, env }) {
   }
 }
 
-async function callGroq({ prompt, kind, signal, env }) {
+async function callGroq({ system, user, kind, signal, env }) {
   const apiKey = env.GROQ_API_KEY;
   if (!apiKey) throw new AIRequestError('AI_AUTH_FAILED');
   const model = typeof env.GROQ_MODEL === 'string' && env.GROQ_MODEL.trim()
@@ -326,8 +329,8 @@ async function callGroq({ prompt, kind, signal, env }) {
         model,
         ...(kind === 'translation' && { max_completion_tokens: 8192 }),
         messages: [
-          { role: 'system', content: 'You are a career counseling assistant. Return only the requested JSON.' },
-          { role: 'user', content: prompt },
+          { role: 'system', content: system },
+          { role: 'user', content: user },
         ],
         response_format: {
           type: 'json_schema',
@@ -403,10 +406,14 @@ async function callGroq({ prompt, kind, signal, env }) {
   }
 }
 
-async function generateStructured({ prompt, kind, signal, env = process.env }) {
+const DEFAULT_SYSTEM = 'You are a career counseling assistant. Return only the requested JSON.';
+
+async function generateStructured({ system, user, prompt, kind, signal, env = process.env }) {
   const provider = resolveProvider(env);
-  if (provider === 'groq') return callGroq({ prompt, kind, signal, env });
-  return callGemini({ prompt, kind, signal, env });
+  const safeSystem = typeof system === 'string' && system.trim() ? system : DEFAULT_SYSTEM;
+  const safeUser = typeof user === 'string' ? user : String(prompt ?? '');
+  if (provider === 'groq') return callGroq({ system: safeSystem, user: safeUser, kind, signal, env });
+  return callGemini({ system: safeSystem, user: safeUser, kind, signal, env });
 }
 
 module.exports = {

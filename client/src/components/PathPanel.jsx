@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, Copy, FileText, Link2, Route } from 'luc
 import Card from './ui/Card';
 import Button from './ui/Button';
 import PathSteps from './PathSteps';
+import AiPrivacyNote from './AiPrivacyNote';
 import { copyPathLink, pathShareUrl } from '../utils/pathUrl';
 
 export default function PathPanel({ nodes, canSummarise, open, onToggle, onSelect, onSummarise, shareIds = [] }) {
@@ -52,6 +53,7 @@ export default function PathPanel({ nodes, canSummarise, open, onToggle, onSelec
           <FileText size={16} aria-hidden="true" /> Generate summary
         </Button>
         <p>{nodes.length ? 'Review the timeline and guidance for these steps.' : 'Choose a starting point to generate a summary.'}</p>
+        <AiPrivacyNote className="mt-2" />
       </div>
     </Card>
   );

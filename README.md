@@ -126,6 +126,14 @@ Server variables are documented in `server/.env.example`:
 | `REFRESH_TOKEN_TTL_DAYS` | Sliding refresh-session lifetime; default 30 |
 | `SESSION_ABSOLUTE_TTL_DAYS` | Absolute session lifetime cap; default 90 |
 | `GUEST_REPORT_TTL_DAYS` | Guest report capability expiry; default 30 |
+| `AI_QUOTA_USER_LIMIT` | Provider-call quota per signed-in account per window; default 50 |
+| `AI_QUOTA_GUEST_LIMIT` | Provider-call quota per guest IP hash per window; default 15 |
+| `AI_QUOTA_GLOBAL_LIMIT` | Provider-call quota across all users and guests per window; default 500 |
+| `AI_QUOTA_WINDOW_HOURS` | Fixed quota window length in hours; default 24 |
+
+`NODE_ENV=test` uses much higher quota defaults only so unrelated test suites
+sharing one loopback IP stay deterministic; quota tests pass explicit values.
+Production and development always use the defaults above unless overridden.
 
 Client `VITE_API_URL` must include `/api` and is baked into the build;
 default `/api`, separate-host example `https://<api-host>/api`.
@@ -336,19 +344,72 @@ production.
   unavailable”; the card remains public and the stored record is unchanged.
 - API writes accept JSON objects up to 16 KiB. Errors include `error` and
   `code`; parser and internal errors never include raw input or stack traces.
+- `DELETE /api/summary/:id` deletes one saved report and its embedded
+  translations. A signed-in owner may delete an owned report; a guest must send
+  a valid, unexpired `X-Report-Token`. Missing, expired, already-deleted or
+  unauthorized reports return `404 SUMMARY_NOT_FOUND`, invalid IDs return
+  `400 INVALID_OBJECT_ID`, and unexpected body fields return `400`. Success is
+  `204`; shared career-map nodes are never deleted.
+- `DELETE /api/auth/account` with `{ "password": "...", "confirm": "DELETE" }`
+  deletes a signed-in account after password re-authentication. It revokes all
+  sessions, removes owned reports/translations, linked mentor profiles and that
+  account's quota counters, clears the refresh cookie and returns `204`.
+  Wrong passwords return `403 INVALID_CREDENTIALS` and missing confirmation
+  returns `400 CONFIRMATION_REQUIRED`; shared nodes and legacy mentor profiles
+  without a `userId` are preserved. The client clears all user-specific state
+  and cached guest report capabilities after success.
+- `/privacy` explains what is collected, AI-provider processing, storage,
+  retention, essential cookies, deletion, younger-user precautions and open
+  legal/consent review. Concise notices link to it near AI inputs, registration
+  and saved reports.
 
 | Per-client quota | Default | Scope |
 | --- | --- | --- |
 | `API_RATE_LIMIT` | 180/minute | All `/api` routes |
 | `AUTH_RATE_LIMIT` | 40/15 minutes | Additional shared quota for `/api/auth` |
 | `AI_RATE_LIMIT` | 10/minute | Additional shared quota for explicit AI generation (`POST /api/search/generate` when fewer than three stored matches, `POST /api/nodes/:id/generate` when expansion is allowed, `POST /api/summary`, and uncached `POST /api/summary/:id/translate`) |
+| `AI_QUOTA_USER_LIMIT` | 50/24 hours | Authenticated account, across devices and server processes |
+| `AI_QUOTA_GUEST_LIMIT` | 15/24 hours | Guest clients grouped by a one-way hash of the peer IP (no raw IP stored) |
+| `AI_QUOTA_GLOBAL_LIMIT` | 500/24 hours | Every AI provider call on the service, all accounts and guests |
 
-Override a quota with a positive integer in the server environment. Clients
-receive HTTP 429 with `Retry-After` and JSON `retryAfter` in seconds. Reading
-stored children, `GET /api/search`, and stored search results with enough
-matches use only the API quota. Limits are per IP (IPv6 subnet for IPv6
-clients), per server process; counters reset on restart and are not shared
-between replicas.
+The short-window per-process limits above remain as a first line of defense.
+The longer-window quotas are stored in the `aiusage` collection as one counter
+per fixed window and scope (`ai:<windowStartMs>:user:<id>`,
+`ai:<windowStartMs>:guest:<ipHash>`, `ai:<windowStartMs>:global`). A provider
+call atomically reserves both its identity counter and the global counter before
+work begins; over-limit reservations are rolled back and return sanitized
+`429 AI_QUOTA_EXCEEDED`. Cache hits, shared in-flight work and requests rejected
+before provider work do not consume quota. Counter documents expire about one
+window after their window ends through a TTL index. Override quotas with
+positive integers in the server environment; invalid values fail startup.
+Clients receive `429` with `Retry-After` and JSON `retryAfter` seconds where
+available. Reading stored children, `GET /api/search`, stored search results
+with enough matches and cached summaries/translations use no provider quota.
+The per-IP `API_RATE_LIMIT`/`AI_RATE_LIMIT` counters are per server process and
+reset on restart; the database quotas are shared between replicas.
+
+### Report retention and deletion
+
+- Guest reports expire logically at `guestTokenExpiresAt` (default 30 days from
+  `GUEST_REPORT_TTL_DAYS`) and are rejected before any AI call once expired.
+  Signed-in reports are retained until the owner deletes the report or account.
+- Expired guest reports and their embedded translations are physically removed
+  by an explicit command, not by an automatic migration or summary TTL index:
+
+```sh
+npm run purge-expired --prefix server -- --dry-run
+npm run purge-expired --prefix server
+```
+
+  The dry run reports how many reports match. The second deletes only guest
+  reports (`userId: null`) whose capability expired, or legacy guest reports
+  without an expiry timestamp older than `GUEST_REPORT_TTL_DAYS`. Owned reports
+  and shared career nodes are never touched. Run it from cron or a scheduler
+  after reviewing the dry run; it never runs at server startup.
+- Deleting an account or report is a hard delete from MongoDB. Any separately
+  managed database backups or provider-side logs follow their own retention
+  schedules and are outside the app command; document and configure those
+  before a public deployment.
 
 Successful AI generations are cached per server process for 5 minutes with a
 maximum of 128 entries; concurrent identical requests share one in-flight
@@ -374,6 +435,11 @@ only includes records with a string `generatedKey`, so existing records without
 that field cannot conflict and are not modified. Server-side authorization
 checks session and guest-report expiry explicitly; MongoDB TTL deletion is
 asynchronous cleanup and is not relied on for access control.
+- System instructions and untrusted content are separated for every AI
+  provider. Stored labels, descriptions, tags and search text are sent as
+  bounded JSON data in the user message with injection-resistance instructions
+  in the system message, and strict output schemas/validators are retained.
+  This reduces prompt-injection risk but does not make AI output verified.
 
 In production the server disables automatic index creation and startup checks
 for the partial unique index. If the index is missing, generation is disabled
@@ -393,15 +459,26 @@ db.nodes.createIndex(
   },
 )
 db.summaries.createIndex({ userId: 1 })
+db.summaries.createIndex({ userId: 1, guestTokenExpiresAt: 1 })
 db.sessions.createIndex({ userId: 1 })
 db.sessions.createIndex({ tokenHash: 1 }, { unique: true })
 db.sessions.createIndex({ 'rotatedTokens.tokenHash': 1 })
 db.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+db.aiusages.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 ```
 
-The `sessions` TTL index (`expireAfterSeconds: 0` on `expiresAt`) removes
-expired session records; revoked sessions stay until their `expiresAt` so
-refresh-token reuse can still be detected. Production must have this collection
+The `aiusages` TTL index removes expired quota counters. The
+`{ userId: 1, guestTokenExpiresAt: 1 }` summaries index supports the explicit
+retention purge and is intentionally **not** a TTL index, so expired guest
+reports stay available for operator-reviewed deletion rather than disappearing
+through an automatic migration. The server and purge script do not create
+production indexes automatically.
+
+The session and AI-usage TTL indexes (`expireAfterSeconds: 0` on `expiresAt`)
+only remove expired session records and expired quota counters; revoked sessions
+stay until their `expiresAt` so refresh-token reuse can still be detected.
+MongoDB TTL cleanup is asynchronous and is not relied on for access control or
+as the primary deletion path for reports. Production must have this collection
 and its indexes before enabling the new cookie-based auth flow. Existing
 signed-in users must sign in again after deployment because legacy stateless
 JWTs are rejected; accounts and saved owned reports are unchanged. Legacy guest

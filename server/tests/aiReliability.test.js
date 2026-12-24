@@ -349,9 +349,10 @@ test('Gemini wrapper uses GEMINI_MODEL, validates JSON and never retries rejecte
   assert.equal(providerCalls.length, 1);
   assert.match(request.contents, /Civil Engineer/);
   assert.match(request.contents, /AutoCAD/);
-  assert.match(request.contents, /\[JOB\]/);
-  assert.match(request.contents, /\[SKILL\]/);
-  assert.match(request.contents, /do not repeat/i);
+  const childData = JSON.parse(request.contents);
+  assert.deepEqual(childData.existingChildren.map(child => child.category), ['job', 'skill']);
+  assert.match(request.config.systemInstruction, /do not repeat/i);
+  assert.match(request.config.systemInstruction, /untrusted data/i);
 
   providerCalls = [];
   generateContent = async (value) => {
@@ -367,8 +368,9 @@ test('Gemini wrapper uses GEMINI_MODEL, validates JSON and never retries rejecte
   assert.equal(request.config.responseSchema.properties.newCareers.type, 'ARRAY');
   assert.match(request.contents, /React/);
   assert.match(request.contents, /Software Engineer/);
-  assert.match(request.contents, /guaranteed eligibility/i);
-  assert.match(request.contents, /regulated professions/i);
+  assert.match(request.config.systemInstruction, /guaranteed eligibility/i);
+  assert.match(request.config.systemInstruction, /regulated professions/i);
+  assert.match(request.config.systemInstruction, /untrusted data/i);
 
   providerCalls = [];
   generateContent = async (value) => {
@@ -383,8 +385,10 @@ test('Gemini wrapper uses GEMINI_MODEL, validates JSON and never retries rejecte
   }, 'hi');
   assert.equal(providerCalls.length, 1);
   assert.equal(request.config.responseSchema.properties.translations.type, 'ARRAY');
-  assert.match(request.contents, /Devanagari/);
-  assert.match(request.contents, /exactly 3 strings/);
+  assert.match(request.config.systemInstruction, /Devanagari/);
+  assert.match(request.config.systemInstruction, /exactly 3 strings/);
+  assert.match(request.config.systemInstruction, /untrusted data/i);
+  assert.match(request.contents, /React/);
 
   delete process.env.GEMINI_MODEL;
   generateContent = async (value) => {
@@ -398,7 +402,8 @@ test('Gemini wrapper uses GEMINI_MODEL, validates JSON and never retries rejecte
   assert.equal(request.model, 'gemini-flash-latest');
   assert.match(request.contents, /Software Engineer/);
   assert.match(request.contents, /Testing/);
-  assert.match(request.contents, /specialization/);
+  assert.match(request.config.systemInstruction, /specialization/);
+  assert.match(request.config.systemInstruction, /untrusted data/i);
 
   process.env.GEMINI_MODEL = 'gemini-custom-test';
   providerCalls = [];

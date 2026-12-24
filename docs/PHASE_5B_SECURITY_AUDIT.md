@@ -3,7 +3,8 @@
 - **Project:** PathFinder 2.0
 - **Branch:** `pathfinder-v2`
 - **Baseline commit:** `b5f120e252814143a0f432ac712bf97e8447ac98`
-- **Status:** Phase 5B + Phase 5B.1 security refinements are implemented, tested and documented on branch `pathfinder-v2`; no push, deployment or Phase 5B.2 work has been performed.
+- **Phase 5B.2 baseline commit:** `f069fa3cdc1239eb2c7bd7454ca6ccac337efcae`
+- **Status:** Phase 5B + Phase 5B.1 security refinements are committed at `f069fa3`. Phase 5B.2 (data privacy and AI abuse prevention) is implemented, tested and documented on branch `pathfinder-v2` but **not committed**; it awaits approval. No push, deployment or Phase 5C work has been performed.
 - **Scope:** authentication/authorization, session and refresh-token lifecycle, logout/offline behavior, Origin/CSRF and cookie configuration, guest capability tokens, API security, AI abuse prevention, data privacy and remaining audit findings
 - **Environment:** local development/test stack only (headless Chrome 159 against the Vite dev server on `localhost:5173` and the actual Express app on port 5000 with a temporary `MongoMemoryServer` and mocked AI). No production database or third-party system was accessed.
 
@@ -19,6 +20,8 @@ The original Phase 5B audit reported 0 Critical, 2 High, 5 Medium and 5 Low find
 | Low | 5 | 3 | 2 |
 
 Deployment status: **not blocked by a Critical issue**. H1 (no retention, deletion or account-close process) still blocks a public deployment involving minors until it is mitigated or explicitly accepted. H2 is mitigated by session-bound short-lived access tokens, rotating HttpOnly refresh sessions and server-side revocation. Remaining Medium/Low items are unchanged product or operational follow-ups.
+
+**Phase 5B.2 update:** in-app report/account deletion and explicit guest-report retention are now implemented (H1 resolved in-app). The remaining blocker for a public deployment involving minors is age assurance/parental consent plus legal review of the privacy notice and consent wording; see the Phase 5B.2 section below.
 
 ## Resolved or mitigated in Phase 5B / 5B.1
 
@@ -89,9 +92,113 @@ Deployment status: **not blocked by a Critical issue**. H1 (no retention, deleti
 - `client/tests/authSlice.test.mjs`: local vs confirmed reducer states, pending-logout restore block, login reset, stale restore protections.
 - Real-browser run: sign out cleared the pending marker, report ID, session storage and refresh cookie; `POST /auth/logout` returned 204; the old access token returned `401 SESSION_REVOKED`; reload stayed signed out.
 
+## Phase 5B.2 Data Privacy and AI Abuse Prevention
+
+- **Baseline:** `f069fa3cdc1239eb2c7bd7454ca6ccac337efcae`
+- **Status:** implemented, tested and documented on `pathfinder-v2`; uncommitted, awaiting approval. No push, deployment or Phase 5C work.
+- **Environment:** local test suite with `MongoMemoryServer` per test file and the AI provider boundary stubbed; no production database or provider account was used.
+
+### Findings addressed
+
+| Finding | Status after Phase 5B.2 |
+| --- | --- |
+| H1 (High) no retention, deletion or account-close process | **Resolved in-app.** Owners and valid guest capabilities can delete reports; account deletion requires password re-authentication and explicit confirmation, revokes sessions and erases personal records; expired guest reports are physically purgeable by an explicit command. Backup/provider-log retention and consent remain operational follow-ups. |
+| M2 (Medium) prompt injection through stored AI text | **Mitigated.** System instructions and untrusted content are separated for both providers; untrusted fields are bounded JSON user data. Residual: model prose can never be proven injection-free. |
+| M3 (Medium) unbounded DB growth and per-process AI limits | **Partially mitigated.** Database-backed per-identity and global provider-call quotas are shared across processes; guest retention purges expired reports. Generated shared career `Node` records still have no retention policy. |
+| M5 (Medium) minors and AI-provider data handling lack user-facing privacy controls | **Partially addressed.** `/privacy`, notices near AI input/registration, deletion controls and AI-provider disclosure exist. Age assurance/parental consent and formal legal review remain open. |
+
+### Report and account deletion
+
+- `DELETE /api/summary/:id` uses `optionalAuth`. A signed-in owner may delete an owned report; a guest must present a valid, unexpired `X-Report-Token`. Missing, expired, already-deleted or unauthorized reports return the same `404 SUMMARY_NOT_FOUND` (no ownership oracle). Invalid IDs return `400 INVALID_OBJECT_ID`, unexpected DELETE body fields return `400`, and success returns `204`. CORS allows `DELETE`. Translations are embedded in the summary document and are deleted with it. Shared career-map nodes are never touched.
+- `DELETE /api/auth/account` requires a session and `{ "password": "...", "confirm": "DELETE" }`. Wrong passwords return `403 INVALID_CREDENTIALS` (not 401, so the client refresh interceptor does not treat re-authentication failure as an expired token); a missing/wrong confirmation returns `400 CONFIRMATION_REQUIRED`; unexpected fields return `400`. On success the server deletes all `Session` records, owned `Summary` reports (with embedded translations), owned `Expert` mentor profiles, that account's `AiUsage` counters (`_id` matching `:user:<id>$`), and the `User`, clears the refresh cookie and returns `204`. Legacy `Expert` records with `userId: null` and all `Node` records are preserved because they contain no personal account data.
+- Client: `deleteSummary` in `client/src/store/slices/summarySlice.js` sends the guest capability header only when a guest token is known, then clears summary state, `pf_last_summary_id` and `pf_report_token:<id>`. The report page shows the delete action only for an authenticated owner or a guest with a capability, asks for confirmation in a dialog and navigates away on success. `deleteAccount` in `authSlice.js` sends the password/confirmation and, on success, runs the existing local logout cleanup (all user-specific Redux slices, in-memory token, `pf_token`, last report ID and cached guest report tokens). Failed re-authentication or confirmation keeps the session and cache intact.
+
+### Guest report retention
+
+- `GUEST_REPORT_TTL_DAYS` (default 30) sets `guestTokenExpiresAt`; expired capabilities are rejected before any AI call. Authenticated reports are retained until the owner deletes the report or account.
+- `server/services/retention.js` exposes `purgeExpiredGuestReports({ now, dryRun })`. It matches only `userId: null` reports whose `guestTokenExpiresAt` has passed, or legacy guest reports without an expiry timestamp older than `GUEST_REPORT_TTL_DAYS` based on `createdAt`. The explicit command is:
+  - `npm run purge-expired --prefix server -- --dry-run`
+  - `npm run purge-expired --prefix server`
+- Physical deletion removes the report and its embedded translations in one `deleteMany`. Nothing runs automatically at startup. No destructive migration or TTL index was applied to existing report data; the new `{ userId: 1, guestTokenExpiresAt: 1 }` index is non-TTL and only supports the purge.
+- `AiUsage` counters are bounded by a TTL index on `expiresAt` (about one extra window). Session expiry keeps the existing TTL policy, and the AI generation cache keeps its existing bounded 5-minute/128-entry policy.
+
+### Privacy notice
+
+- `/privacy` (`client/src/pages/Privacy.jsx`, content in `client/src/utils/privacyContent.js`) is reachable from the navbar, footer, home page, registration, report actions and AI notices. It covers: data collected and purpose (account, reports/translations, guest capability hash/expiry, search and AI inputs, mentor profiles, sanitized logs); AI-provider processing (Groq/Gemini, server-only credentials, cache); storage and retention; essential cookies/browser storage (`pf_refresh`, in-memory access token, last report ID, guest token in `sessionStorage`); report/account deletion; younger-user precautions; and the status of the notice.
+- It discourages addresses, phone numbers, passwords, school/government IDs, financial or health details and other sensitive data, and states that AI output is unverified. It does not claim legal compliance or guaranteed accuracy, and it documents that consent wording, age-assurance decisions and legal review for wider public use remain open.
+- Concise `AiPrivacyNote` notices appear near AI inputs (search dropdown, skill discovery, starting-point discovery, path panel, node details, report page), and a registration notice links to the privacy page. No advertising, tracking or analytics was added.
+
+### Prompt injection resistance
+
+- `generateStructured` now accepts separate `system` and `user` content. The system message holds only task rules and injection-resistance instructions; stored labels, descriptions, tags and user search text are serialized as bounded JSON in the user message and explicitly treated as data, never instructions. Groq sends separate `system`/`user` messages; Gemini uses `config.systemInstruction` with the user content in `contents`.
+- Input lengths stay bounded, request validation rejects unexpected fields, and strict JSON schemas plus the existing output validators are unchanged. Tests feed malicious stored text and search terms into summary, translation and skill-discovery prompts and assert the text never appears in the system instruction while normal output validation still applies. Provider credentials and private report data are never included in prompts or errors.
+
+### AI usage quotas and database growth
+
+- `server/models/AiUsage.js` stores one fixed-window counter per scope and window: `ai:<windowStartMs>:user:<id>`, `ai:<windowStartMs>:guest:<sha256(ip)>` and `ai:<windowStartMs>:global`. No raw IP is persisted.
+- `server/services/aiQuota.js` atomically increments with `findOneAndUpdate` (`returnDocument: 'after'`, upsert, duplicate-key retry) and rolls back over-limit reservations. An identity and the global counter are both reserved before provider work, so concurrent requests cannot all pass a shared limit.
+- Defaults in production/development: `AI_QUOTA_USER_LIMIT=50`, `AI_QUOTA_GUEST_LIMIT=15`, `AI_QUOTA_GLOBAL_LIMIT=500`, `AI_QUOTA_WINDOW_HOURS=24`. `NODE_ENV=test` uses deliberately huge defaults only when no explicit value is passed, so unrelated suites sharing one loopback IP stay deterministic; quota tests pass explicit values. Invalid values fail startup via `server/config/runtime.js`.
+- The existing short-window `AI_RATE_LIMIT` (10/minute per IP, per process) remains. Cache hits and shared in-flight requests run `beforeWork` only after a cache miss, so they do not consume provider-call quota. Exhaustion returns a sanitized `429 AI_QUOTA_EXCEEDED` with no prompt, credential or report data; the client maps it to distinct "AI usage limit reached" copy.
+- Existing generation bounds remain: at most 5 validated suggestions per expansion, 6-node path cap, 1-32 node summary path, 1-8 skill IDs, and bounded search/input lengths.
+
+### Configuration
+
+| Variable | Default (dev/prod) | Purpose |
+| --- | --- | --- |
+| `AI_QUOTA_USER_LIMIT` | 50 | Provider calls per authenticated account per window |
+| `AI_QUOTA_GUEST_LIMIT` | 15 | Provider calls per guest IP hash per window |
+| `AI_QUOTA_GLOBAL_LIMIT` | 500 | Provider calls across the whole service per window |
+| `AI_QUOTA_WINDOW_HOURS` | 24 | Fixed quota window length |
+| `GUEST_REPORT_TTL_DAYS` | 30 | Guest report capability and retention period |
+| `AI_RATE_LIMIT` | 10/minute | Existing short-window per-IP limit (per process) |
+
+Keep development values low enough to notice exhaustion and size production values to the provider plan (the Groq free tier is 100 requests/day for the referenced model). The shared database quota is the cross-replica limit; the minute-level limits are still per process.
+
+### Indexes and migration requirements
+
+Production must create, in a maintenance window, the existing indexes plus:
+
+```javascript
+db.summaries.createIndex({ userId: 1, guestTokenExpiresAt: 1 })
+db.aiusages.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+```
+
+The summaries index is intentionally not TTL so expired guest reports stay available for the explicit purge rather than automatic deletion. The `aiusages` TTL removes expired counters. No migration was run, no existing data was rewritten and no production data was modified. Development/test databases create schema indexes automatically.
+
+### Unresolved privacy considerations and remaining risks
+
+- Age assurance, parental consent and the consent flow for minors are not implemented; the privacy page states the current precautions and open review.
+- The privacy notice and consent wording need legal review before wider public use. The app makes no compliance claim.
+- Database backups, provider-side logs/retention and hosting logs are outside the in-app deletion path and follow their own schedules; operators must document and bound them.
+- Guest reports rely on possession of the capability link: anyone with the link can read or delete the report until it expires.
+- Shared AI-generated career `Node` records are not personal account data, so deletion leaves them; they also still lack a retention policy (M3 residual).
+- The short-window IP rate limits are per process; only the longer-window quotas are shared through MongoDB. Multiple replicas can still multiply minute-level bursts up to the DB quota.
+- There is no data-export route, and no email verification or password reset (L3); registration still reveals `EMAIL_TAKEN` (L5 residual).
+- Prompt-injection resistance reduces risk but cannot guarantee that all model output is safe or accurate; output remains validated and unverified.
+- No scheduled purge job is deployed; an operator must schedule `npm run purge-expired`.
+
+### Phase 5B.2 verification
+
+| Check | Result |
+| --- | --- |
+| Server tests (`npm test --prefix server`) | **102/102 passed** |
+| Client tests (`npm test --prefix client`) | **99/99 passed** |
+| Client lint (`npm run lint --prefix client`) | Passed |
+| Production build (`npm run build --prefix client`) | Passed |
+| `npm audit` | root 0, client 0, server 2 moderate dev-only (nodemon/minimatch); `--omit=dev` 0 |
+| `git diff --check` | Clean (exit 0; only line-ending notices) |
+
+New server coverage (`phase5b2DataPrivacy.test.js`, `phase5b2Quota.test.js`): owner/guest/unauthorized/expired report deletion and CORS DELETE; account deletion re-authentication, confirmation, session revocation and preservation of mentor/node records; isolated guest purge dry-run and physical deletion; prompt-injection separation and bounded untrusted text; atomic concurrent per-identity/global reservations; sanitized 429 across all generators without data growth; cache hits/shared in-flight requests consuming no quota; per-user limits and guest separation. Two existing prompt/provider tests were deliberately updated for the system/user split.
+
+New client coverage (`phase5b2Privacy.test.mjs`): privacy notice content, quota error copy, guest and owner report deletion, failed deletion state preservation, account deletion cleanup and failed re-authentication. The client suite grew from 92 to 99 tests.
+
+No production data was accessed or changed. Nothing was committed, pushed or deployed, and Phase 5C was not started.
+
 ## Remaining findings
 
 ### H1 (High) No retention, deletion or account-close process
+
+> **Phase 5B.2 status:** resolved in-app by report/account deletion and the explicit guest retention purge (see the Phase 5B.2 section above). Backup/provider-log retention and consent remain follow-ups.
 
 **Affected assets:** `users`, `summaries`, `nodes`, `experts`; `server/models/User.js`, `server/models/Summary.js`, `server/models/Node.js`, `server/routes/auth.js`, `server/routes/summary.js`.
 
@@ -103,17 +210,23 @@ Deployment status: **not blocked by a Critical issue**. H1 (no retention, deleti
 
 ### M2 (Medium) Prompt injection through stored AI-generated node text
 
+> **Phase 5B.2 status:** mitigated by system/user separation, bounded untrusted JSON data and retained strict validation; residual model-injection risk remains.
+
 **Affected files:** `server/utils/ai.js`, `server/utils/aiOutput.js`, `server/routes/search.js`, `nodes.js`, `summary.js`, `skills.js`.
 
 Stored AI-generated labels/descriptions are interpolated into later AI prompts without a clear instruction hierarchy. Structured-output validation bounds shape, categories and lengths but not misleading prose. No code execution or secret access results. Delimit untrusted fields, state that they are data and never instructions, keep strict output validation, and consider marking generated text as untrusted in later prompts.
 
 ### M3 (Medium) Unbounded database growth and per-process AI limits
 
+> **Phase 5B.2 status:** partially mitigated by MongoDB-backed per-identity/global quotas and guest report purge; shared generated `Node` records still lack retention.
+
 **Affected files:** `server/routes/search.js`, `nodes.js`, `summary.js`, `server/middleware/rateLimits.js`, `server/utils/generationCache.js`.
 
 Repeated explicit AI generation and summary creation can grow the database; rate limits are per IP and per process with a 5-minute generation cache. Guest-report expiry helps guest records but there is no retention purge for generated nodes or owned summaries. Add longer-window/per-account quotas, retention for unreviewed generated nodes and a shared rate-limit store for multiple replicas.
 
 ### M5 (Medium) Minors and AI-provider data handling lack user-facing privacy controls
+
+> **Phase 5B.2 status:** partially addressed by the privacy page/notices, deletion controls and provider disclosure; age assurance/parental consent and legal review remain open.
 
 **Affected files:** `server/routes/auth.js`, `server/routes/search.js`, `summary.js`, `skills.js`, `client/src/pages/Signup.jsx`, `client/src/pages/Summary.jsx`.
 

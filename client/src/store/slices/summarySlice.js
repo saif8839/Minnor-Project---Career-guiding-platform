@@ -55,6 +55,51 @@ const emptyTranslation = () => ({
 export const LAST_SUMMARY_KEY = 'pf_last_summary_id';
 export const REPORT_TOKEN_PREFIX = 'pf_report_token:';
 
+function clearStoredReport(summaryId) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(LAST_SUMMARY_KEY);
+    if (summaryId && typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(REPORT_TOKEN_PREFIX + summaryId);
+    }
+  } catch {
+    // Storage may be unavailable; in-memory state is still cleared.
+  }
+}
+
+function clearSummaryState(state) {
+  state.data = null;
+  state.loading = false;
+  state.error = null;
+  state.errorCode = null;
+  state.requestedNodeIds = null;
+  state.reportPath = [];
+  state.requestId = null;
+  state.language = 'en';
+  state.translation = emptyTranslation();
+  state.guestToken = null;
+  state.deleting = false;
+  state.deleteError = null;
+  state.deleteErrorCode = null;
+}
+
+export const deleteSummary = createAsyncThunk(
+  'summary/delete',
+  async ({ summaryId, guestToken }, { rejectWithValue }) => {
+    try {
+      const config = guestToken ? { headers: { 'X-Report-Token': guestToken } } : undefined;
+      await axiosInstance.delete(`/summary/${summaryId}`, config);
+      clearStoredReport(summaryId);
+      return { summaryId };
+    } catch (err) {
+      return rejectWithValue({
+        message: err.response?.data?.error || 'Failed to delete report',
+        code: err.response?.data?.code || null,
+        status: err.response?.status || null,
+      });
+    }
+  },
+);
+
 function applyStoredReport(state, payload) {
   state.loading = false;
   state.error = null;
@@ -90,22 +135,20 @@ const summarySlice = createSlice({
     language: 'en',
     translation: emptyTranslation(),
     guestToken: null,
+    deleting: false,
+    deleteError: null,
+    deleteErrorCode: null,
   },
   reducers: {
     setReportLanguage: (state, action) => {
       if (action.payload === 'en' || action.payload === 'hi') state.language = action.payload;
     },
     clearSummary: (state) => {
-      state.data = null;
-      state.error = null;
-      state.errorCode = null;
-      state.requestedNodeIds = null;
-      state.reportPath = [];
-      state.requestId = null;
-      state.loading = false;
-      state.language = 'en';
-      state.translation = emptyTranslation();
-      state.guestToken = null;
+      clearSummaryState(state);
+    },
+    clearSummaryDeleteError: (state) => {
+      state.deleteError = null;
+      state.deleteErrorCode = null;
     },
   },
   extraReducers: (builder) => {
@@ -184,9 +227,22 @@ const summarySlice = createSlice({
         state.translation.loading = false;
         state.translation.error = action.payload?.message || 'Hindi translation is unavailable right now.';
         state.translation.code = action.payload?.code || null;
+      })
+      .addCase(deleteSummary.pending, (state) => {
+        state.deleting = true;
+        state.deleteError = null;
+        state.deleteErrorCode = null;
+      })
+      .addCase(deleteSummary.fulfilled, (state) => {
+        clearSummaryState(state);
+      })
+      .addCase(deleteSummary.rejected, (state, action) => {
+        state.deleting = false;
+        state.deleteError = action.payload?.message || 'Failed to delete report';
+        state.deleteErrorCode = action.payload?.code || null;
       });
   },
 });
 
-export const { clearSummary, setReportLanguage } = summarySlice.actions;
+export const { clearSummary, clearSummaryDeleteError, setReportLanguage } = summarySlice.actions;
 export default summarySlice.reducer;

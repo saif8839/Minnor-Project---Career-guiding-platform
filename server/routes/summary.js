@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const Node = require('../models/Node');
 const Summary = require('../models/Summary');
+const User = require('../models/User');
 const { generatePathSummary, generateReportTranslation } = require('../utils/ai');
 const { validateReport, validateReportTranslation, normalizeReport } = require('../utils/aiOutput');
 const { AIRequestError } = require('../utils/aiRequest');
@@ -8,6 +9,7 @@ const { optionalAuth } = require('../middleware/authMiddleware');
 const { limitGeneration } = require('../middleware/rateLimits');
 const { isObjectId, validateFields, ValidationError } = require('../utils/validation');
 const { guestTokenExpiry, hashToken, randomToken, tokensMatch } = require('../utils/session');
+const { reserveAiQuota } = require('../services/aiQuota');
 
 // POST /api/summary
 router.post('/', optionalAuth, async (req, res, next) => {
@@ -37,16 +39,30 @@ router.post('/', optionalAuth, async (req, res, next) => {
   try {
     const key = JSON.stringify(ordered.map(n => [n._id, n.label, n.category, n.description]));
     const result = await req.app.locals.generate(`summary:${key}`, async () =>
-      validateReport(normalizeReport(await generatePathSummary(ordered))));
+      validateReport(normalizeReport(await generatePathSummary(ordered))),
+      () => reserveAiQuota(req));
     // Re-validate cached values so summaries cached before plain-text normalization stay safe.
     report = validateReport(normalizeReport(result));
   } catch (error) {
+    // Quota exhaustion is a request-level 429, not a provider failure to mask
+    // with a new fallback report (which would keep growing the database).
+    if (error?.code === 'AI_QUOTA_EXCEEDED') throw error;
     fallback = error instanceof AIRequestError ? error.code : 'AI_UNAVAILABLE';
     if (error?.diagnostics) {
       // Sanitized metadata only: never provider text, prompts or report content.
       console.warn('[summary] generation failed', JSON.stringify({ code: fallback, diagnostics: error.diagnostics }));
     }
     report = generateFallbackReport(ordered);
+  }
+  // Re-verify the account still exists before persisting a report. An account
+  // (or its sessions) deleted while generation was in flight must not resurrect
+  // personal records: the authenticated `req.user` was validated when the
+  // request started, but the account can vanish while the AI call is in flight.
+  if (req.user) {
+    const current = await User.findById(req.user._id).select('_id').lean();
+    if (!current) {
+      return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_REVOKED' });
+    }
   }
   const { legacyFormat, ...sections } = report;
   const guestToken = req.user ? null : randomToken();
@@ -136,7 +152,8 @@ router.post('/:id/translate', optionalAuth, async (req, res, next) => {
   const source = translationPayload(summary);
   const key = `translation:${summary._id}:${contentVersion}:${language}`;
   const translated = await req.app.locals.generate(key, async () =>
-    validateReportTranslation(await generateReportTranslation(source, language), source));
+    validateReportTranslation(await generateReportTranslation(source, language), source),
+  () => reserveAiQuota(req));
   const entry = { language, contentVersion, ...translated, translatedAt: new Date() };
   const saved = await Summary.findOneAndUpdate(
     { _id: summary._id, translations: { $not: { $elemMatch: { language, contentVersion } } } },
@@ -171,6 +188,20 @@ router.get('/:id', optionalAuth, async (req, res) => {
   const path = nodeIds.map(id => byId.get(id)).filter(Boolean)
     .map(node => ({ _id: node._id, label: node.label, category: node.category }));
   return res.json(summaryPayload(summary, path));
+});
+
+// Owner or valid guest capability may delete a report. Unauthorized callers get
+// the same 404 as a missing report so report IDs cannot be probed.
+router.delete('/:id', optionalAuth, async (req, res) => {
+  validateFields(req.body ?? {}, []);
+  if (!isObjectId(req.params.id)) throw new ValidationError('Invalid summary ID.', 'INVALID_OBJECT_ID');
+  const summary = await Summary.findById(req.params.id).select('+guestTokenHash');
+  if (!summary || !canAccessSummary(summary, req.user, reportToken(req))) {
+    return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+  }
+  // Embedded translations are removed with the summary document.
+  await Summary.deleteOne({ _id: summary._id });
+  return res.status(204).end();
 });
 
 const unique = values => [...new Set(values.filter(Boolean))];

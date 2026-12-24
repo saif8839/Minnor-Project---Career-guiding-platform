@@ -8,6 +8,7 @@ class AIRequestError extends Error {
       AI_AUTH_FAILED: [503, 'AI is unavailable because the provider credentials are not accepted.'],
       AI_BILLING_REQUIRED: [503, 'AI is unavailable because the provider account requires billing or has no free-tier access.'],
       AI_RATE_LIMITED: [503, 'The AI provider is busy. Try again later.'],
+      AI_QUOTA_EXCEEDED: [429, 'AI request limit reached. Try again later.'],
       AI_INVALID_RESPONSE: [502, 'AI returned unusable suggestions. Please try again.'],
       AI_UNAVAILABLE: [503, 'AI service is temporarily unavailable. Please try again.'],
     };

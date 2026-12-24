@@ -4,6 +4,7 @@ import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import Alert from './ui/Alert';
+import AiPrivacyNote from './AiPrivacyNote';
 import SkillSelectButton from './SkillSelectButton';
 import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import { branchViewState, isAiSuggested, storedNextSteps } from '../utils/nodeDetail';
@@ -93,6 +94,7 @@ export default function NodeDetailPanel({
                     : next.length > 0 ? 'Discover more options with AI' : 'Suggest next steps with AI'}
               </Button>
             )}
+            <AiPrivacyNote className="mt-2" />
           </section>
         </>
       )}

@@ -172,7 +172,12 @@ export default function Navbar() {
               </>
             ) : isAuthenticated ? (
               <>
-                <div className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-2 lg:pr-2.5">
+                <Link
+                  to="/account"
+                  onClick={closeMenu}
+                  aria-label="Account and data settings"
+                  className={`flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-2 transition-colors hover:border-border-strong lg:pr-2.5 ${focusRing}`}
+                >
                   <span
                     aria-hidden="true"
                     className="grid h-7 w-7 place-items-center rounded-full bg-[linear-gradient(140deg,#D43D40,#851919)] text-xs font-bold text-white"
@@ -183,7 +188,7 @@ export default function Navbar() {
                     {user?.name || 'User'}
                   </span>
                   {statusBadges}
-                </div>
+                </Link>
                 <Tooltip label="Sign out">
                   <Button variant="ghost" size="icon" onClick={handleLogout} aria-label="Sign out">
                     <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -270,7 +275,12 @@ export default function Navbar() {
                 </>
               ) : isAuthenticated ? (
                 <>
-                  <div className="flex items-center gap-3 rounded-lg border border-border bg-surface/70 px-3 py-2.5">
+                  <Link
+                    to="/account"
+                    onClick={closeMenu}
+                    aria-label="Account and data settings"
+                    className={`flex items-center gap-3 rounded-lg border border-border bg-surface/70 px-3 py-2.5 transition-colors hover:border-border-strong ${focusRing}`}
+                  >
                     <span
                       aria-hidden="true"
                       className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(140deg,#D43D40,#851919)] text-xs font-bold text-white"
@@ -281,7 +291,7 @@ export default function Navbar() {
                       {user?.name || 'User'}
                     </span>
                     {statusBadges}
-                  </div>
+                  </Link>
                   <Button variant="secondary" size="md" className="w-full" onClick={handleLogout}>
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     Sign out

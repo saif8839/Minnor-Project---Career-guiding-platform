@@ -213,6 +213,15 @@ export default function Signup() {
           </Alert>
         )}
 
+        <p className="rounded-md border border-border bg-surface/60 px-3 py-2.5 text-xs leading-relaxed text-text-muted">
+          Creating an account stores your name, email, a hashed password and role so you can sign in,
+          save reports and use mentor features. Do not reuse a password from another site. Read the{' '}
+          <Link to="/privacy" className="font-medium text-coral underline decoration-coral/50 underline-offset-2 hover:text-text-primary">
+            Privacy Notice
+          </Link>{' '}
+          for how AI requests are processed, how long data is kept and how to delete it.
+        </p>
+
         <Button
           type="submit"
           size="lg"

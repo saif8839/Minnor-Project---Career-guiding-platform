@@ -9,6 +9,7 @@ import Alert from './ui/Alert';
 import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
+import AiPrivacyNote from './AiPrivacyNote';
 import { CategoryBadge, CategoryIcon } from './Category';
 import { aiErrorDetail } from '../utils/aiErrors';
 import { startingPointContext } from '../utils/startingPoint';
@@ -256,6 +257,7 @@ export default function StartingPointDiscovery() {
           <p className="starting-note">
             AI suggestions supplement the stored results above. They are marked as suggestions and are never created automatically.
           </p>
+          <AiPrivacyNote className="mt-2" />
           {aiActive && search.error && (
             <Alert variant="warning" title="AI discovery unavailable">
               {aiErrorDetail(search.errorCode, search.error)}

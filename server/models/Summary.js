@@ -55,6 +55,11 @@ const summarySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Supports the explicit guest-retention purge. Deliberately not a TTL index:
+// expired reports stay physically deletable by the documented retention job
+// instead of being deleted by an automatic production migration.
+summarySchema.index({ userId: 1, guestTokenExpiresAt: 1 });
+
 // Any change to the underlying report invalidates translations keyed to the
 // old content version. Pushing a translation is not a report change.
 const REPORT_FIELDS = [

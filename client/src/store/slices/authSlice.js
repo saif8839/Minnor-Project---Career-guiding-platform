@@ -131,6 +131,23 @@ export const requestExpert = createAsyncThunk('auth/requestExpert', async (_, { 
   }
 });
 
+export const deleteAccount = createAsyncThunk(
+  'auth/deleteAccount',
+  async ({ password, confirm }, { dispatch, rejectWithValue }) => {
+    try {
+      await axiosInstance.delete('/auth/account', { data: { password, confirm } });
+      clearPendingLogoutMarker();
+      // The server already removed every session for this account, so local
+      // logout clears user-specific Redux state and stored report capability
+      // keys without attempting to revoke the deleted session again.
+      await dispatch(logoutUser({ localOnly: true }));
+      return { deleted: true };
+    } catch (err) {
+      return rejectWithValue(authError(err, 'Account deletion failed. Please try again.'));
+    }
+  },
+);
+
 const authSlice = createSlice({
   name: 'auth',
   initialState: {
@@ -147,6 +164,9 @@ const authSlice = createSlice({
     restoreRequestId: null,
     logoutState: 'idle', // idle | local | confirmed
     logoutPending: false,
+    deleting: false,
+    deleteError: null,
+    deleteErrorCode: null,
   },
   reducers: {
     setCredentials: (state, action) => {
@@ -160,6 +180,9 @@ const authSlice = createSlice({
       state.restoreRequestId = null;
       state.logoutState = 'idle';
       state.logoutPending = false;
+      state.deleting = false;
+      state.deleteError = null;
+      state.deleteErrorCode = null;
     },
     logout: (state, action) => {
       state.user = null;
@@ -175,6 +198,9 @@ const authSlice = createSlice({
       state.restoreRequestId = null;
       state.logoutState = action.payload?.logoutState || 'local';
       state.logoutPending = Boolean(action.payload?.pending);
+      state.deleting = false;
+      state.deleteError = null;
+      state.deleteErrorCode = null;
     },
     logoutRevocationConfirmed: (state) => {
       state.logoutState = 'confirmed';
@@ -185,6 +211,7 @@ const authSlice = createSlice({
       state.logoutPending = true;
     },
     clearError: (state) => { state.error = null; state.errorCode = null; },
+    clearDeleteError: (state) => { state.deleteError = null; state.deleteErrorCode = null; },
   },
   extraReducers: (builder) => {
     builder
@@ -203,6 +230,9 @@ const authSlice = createSlice({
         state.initialized = true;
         state.logoutState = 'idle';
         state.logoutPending = false;
+        state.deleting = false;
+        state.deleteError = null;
+        state.deleteErrorCode = null;
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.loading = false;
@@ -226,6 +256,9 @@ const authSlice = createSlice({
         state.initialized = true;
         state.logoutState = 'idle';
         state.logoutPending = false;
+        state.deleting = false;
+        state.deleteError = null;
+        state.deleteErrorCode = null;
       })
       .addCase(registerUser.rejected, (state, action) => {
         state.loading = false;
@@ -255,6 +288,9 @@ const authSlice = createSlice({
         state.errorCode = null;
         state.logoutState = 'idle';
         state.logoutPending = false;
+        state.deleting = false;
+        state.deleteError = null;
+        state.deleteErrorCode = null;
       })
       .addCase(restoreSession.rejected, (state, action) => {
         if (action.meta.requestId !== state.restoreRequestId) return;
@@ -302,6 +338,21 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload?.message || 'Could not submit your mentor request.';
         state.errorCode = action.payload?.code || null;
+      })
+      .addCase(deleteAccount.pending, (state) => {
+        state.deleting = true;
+        state.deleteError = null;
+        state.deleteErrorCode = null;
+      })
+      .addCase(deleteAccount.fulfilled, (state) => {
+        state.deleting = false;
+        state.deleteError = null;
+        state.deleteErrorCode = null;
+      })
+      .addCase(deleteAccount.rejected, (state, action) => {
+        state.deleting = false;
+        state.deleteError = action.payload?.message || 'Account deletion failed. Please try again.';
+        state.deleteErrorCode = action.payload?.code || null;
       });
   },
 });
@@ -358,5 +409,6 @@ export const {
   logoutRevocationConfirmed,
   logoutRevocationPending,
   clearError,
+  clearDeleteError,
 } = authSlice.actions;
 export default authSlice.reducer;

@@ -6,6 +6,7 @@ const { createLimit } = require('./middleware/rateLimits');
 const { ValidationError } = require('./utils/validation');
 const { createGenerationCache } = require('./utils/generationCache');
 const { AIRequestError } = require('./utils/aiRequest');
+const { quotaConfig } = require('./services/aiQuota');
 
 function createApp(env = process.env) {
   const app = express();
@@ -34,7 +35,7 @@ function createApp(env = process.env) {
     next();
   });
   app.use(cors({
-    origin: [...origins], credentials: true, methods: ['GET', 'HEAD', 'POST'],
+    origin: [...origins], credentials: true, methods: ['GET', 'HEAD', 'POST', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'X-CSRF', 'X-Report-Token'],
     exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'X-Can-Generate'],
   }));
@@ -42,6 +43,7 @@ function createApp(env = process.env) {
   app.use('/api', createLimit('API', env.API_RATE_LIMIT, 180, 1));
   app.use('/api/auth', createLimit('authentication', env.AUTH_RATE_LIMIT, 40, 15));
   app.locals.aiLimiter = createLimit('AI', env.AI_RATE_LIMIT, 10, 1);
+  app.locals.aiQuota = quotaConfig(env);
   app.locals.generate = createGenerationCache();
   app.locals.nodeGenerationReady = env.NODE_ENV !== 'production';
   app.use('/api', express.json({ limit: '16kb' }));
@@ -52,11 +54,13 @@ function createApp(env = process.env) {
     if (Object.keys(req.query).some(key => !allowed.includes(key))) {
       throw new ValidationError('Unexpected query parameter.');
     }
-    if (req.method === 'POST' && req.headers['content-length'] !== '0' && req.is('application/json') === false) {
+    const acceptsBody = req.method === 'POST' || req.method === 'DELETE';
+    if (acceptsBody && req.headers['content-length'] !== '0' && req.is('application/json') === false) {
       return res.status(415).json({ error: 'Use application/json.', code: 'UNSUPPORTED_MEDIA_TYPE' });
     }
-    if (req.body !== undefined && (Array.isArray(req.body) || req.method !== 'POST')) {
-      throw new ValidationError('Expected a JSON object on a POST request.');
+    if (req.body !== undefined && (Array.isArray(req.body) || !acceptsBody ||
+      typeof req.body !== 'object' || req.body === null)) {
+      throw new ValidationError('Expected a JSON object body.');
     }
     next();
   });

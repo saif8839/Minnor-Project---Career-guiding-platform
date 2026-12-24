@@ -2,6 +2,9 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Session = require('../models/Session');
+const Summary = require('../models/Summary');
+const Expert = require('../models/Expert');
+const AiUsage = require('../models/AiUsage');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { requireCookieCsrf } = require('../middleware/csrf');
 const { publicUser, isApprovedExpert } = require('../services/expertAccess');
@@ -195,6 +198,43 @@ router.post('/logout', requireCookieCsrf, async (req, res) => {
 // GET /api/auth/me
 router.get('/me', authMiddleware, (req, res) => {
   res.json({ user: publicUser(req.user) });
+});
+
+// DELETE /api/auth/account
+// Requires the current password and an explicit confirmation phrase. Deletes
+// the account, all sessions, owned reports (with embedded translations) and
+// mentor uploads tied to this account. Shared career nodes are never deleted.
+router.delete('/account', authMiddleware, async (req, res) => {
+  try {
+    validateFields(req.body ?? {}, ['password', 'confirm']);
+    const password = validateLoginPassword(req.body?.password);
+    if (req.body?.confirm !== 'DELETE') {
+      throw new ValidationError('Type DELETE to confirm account deletion.', 'CONFIRMATION_REQUIRED');
+    }
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found.', code: 'ACCOUNT_NOT_FOUND' });
+    }
+    const valid = await user.comparePassword(password);
+    if (!valid) {
+      // 403 (not 401) keeps the client refresh interceptor from treating a
+      // re-authentication mismatch as an expired access token.
+      return res.status(403).json({ error: 'Password is incorrect.', code: 'INVALID_CREDENTIALS' });
+    }
+    await Session.deleteMany({ userId: user._id });
+    await Summary.deleteMany({ userId: user._id });
+    // Only mentor profiles owned by this account are removed; legacy public
+    // mentor records without a userId remain untouched.
+    await Expert.deleteMany({ userId: user._id });
+    // Quota counters are short-lived, but remove this account's counters now.
+    await AiUsage.deleteMany({ _id: { $regex: `:user:${user._id}$` } });
+    await User.deleteOne({ _id: user._id });
+    clearRefreshCookie(res);
+    return res.status(204).end();
+  } catch (err) {
+    if (err instanceof ValidationError) return sendValidationError(res, err);
+    return res.status(500).json({ error: 'Account deletion failed. Please try again.', code: 'ACCOUNT_DELETION_FAILED' });
+  }
 });
 
 // POST /api/auth/request-expert

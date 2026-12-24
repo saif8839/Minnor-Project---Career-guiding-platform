@@ -10,6 +10,9 @@ import Summary from './pages/Summary';
 import Experts from './pages/Experts';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import Privacy from './pages/Privacy';
+import Account from './pages/Account';
+import SiteFooter from './components/SiteFooter';
 import ProtectedRoute from './components/ProtectedRoute';
 import Card from './components/ui/Card';
 import { buttonClasses } from './utils/buttonClasses';
@@ -35,6 +38,8 @@ export default function App() {
               <Route path="/experts" element={<Experts />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/account" element={<Account />} />
               {/* Example protected route */}
               <Route
                 path="/upload"
@@ -75,6 +80,7 @@ export default function App() {
               />
             </Routes>
           </main>
+          <SiteFooter />
         </AuthBootstrap>
       </BrowserRouter>
     </Provider>

@@ -7,6 +7,8 @@ const { limitGeneration } = require('../middleware/rateLimits');
 const { validateFields, ValidationError } = require('../utils/validation');
 const { validateSuggestions, labelKey } = require('../utils/aiOutput');
 const { AIRequestError } = require('../utils/aiRequest');
+const { optionalAuth } = require('../middleware/authMiddleware');
+const { reserveAiQuota } = require('../services/aiQuota');
 
 async function storedResults(req, res, next) {
   const generate = req.method === 'POST';
@@ -41,12 +43,12 @@ async function storedResults(req, res, next) {
   next();
 }
 router.get('/', storedResults);
-router.post('/generate', storedResults, limitGeneration, async (req, res) => {
+router.post('/generate', storedResults, optionalAuth, limitGeneration, async (req, res) => {
   const { results, query, supplement } = res.locals;
   const generated = await req.app.locals.generate(`search:${labelKey(query)}`, async () => {
     const suggestions = validateSuggestions(await generateSearchNodes(query));
     return insertGeneratedNodes(suggestions, null);
-  });
+  }, () => reserveAiQuota(req));
   // Supplemental discovery puts generated nodes first so a full stored page
   // cannot truncate them away; ordinary search keeps stored results first.
   const merged = [];

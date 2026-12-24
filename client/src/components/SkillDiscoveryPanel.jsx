@@ -8,6 +8,7 @@ import Alert from './ui/Alert';
 import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
+import AiPrivacyNote from './AiPrivacyNote';
 import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import { coverageLabel, groupByCoverage, isVerifiedStoredRelationship } from '../utils/skillDiscovery';
 import { searchNodes, setQuery } from '../store/slices/searchSlice';
@@ -214,6 +215,7 @@ export default function SkillDiscoveryPanel() {
             Regulated professions have separate licensing or registration requirements.
             AI requests run only when you choose a discovery action.
           </p>
+          <AiPrivacyNote className="mt-2" />
           {stored.error && <Alert variant="warning" title="Stored matches unavailable">{stored.error}</Alert>}
           {ai.error && (
             <Alert variant="warning" title={aiErrorTitle(ai.code, 'AI discovery unavailable')}>

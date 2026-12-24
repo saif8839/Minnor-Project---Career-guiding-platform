@@ -18,7 +18,7 @@ const httpError = (config, status, data) => {
 
 test('AI error helpers provide short node labels and fuller details for each failure category', () => {
   const codes = [
-    'AI_AUTH_FAILED', 'AI_BILLING_REQUIRED', 'AI_RATE_LIMITED',
+    'AI_AUTH_FAILED', 'AI_BILLING_REQUIRED', 'AI_RATE_LIMITED', 'AI_QUOTA_EXCEEDED',
     'AI_TIMEOUT', 'AI_INVALID_RESPONSE', 'AI_UNAVAILABLE', 'RATE_LIMITED',
   ];
   const shorts = new Set();

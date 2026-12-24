@@ -6,6 +6,7 @@ import { CategoryBadge, CategoryIcon } from './Category';
 import Badge from './ui/Badge';
 import Button from './ui/Button';
 import Card from './ui/Card';
+import AiPrivacyNote from './AiPrivacyNote';
 import { aiErrorDetail } from '../utils/aiErrors';
 
 export default function SearchDropdown({ onSelect }) {
@@ -107,6 +108,12 @@ export default function SearchDropdown({ onSelect }) {
               />
             </button>
           ))}
+        </div>
+      )}
+
+      {!loading && (
+        <div className="border-t border-border px-4 py-2.5">
+          <AiPrivacyNote />
         </div>
       )}
 

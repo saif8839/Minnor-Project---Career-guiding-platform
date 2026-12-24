@@ -14,6 +14,11 @@ const AI_ERRORS = {
     short: 'AI busy · Retry',
     detail: 'The AI provider is rate-limiting requests. Wait a moment, then try again. Saved paths still work.',
   },
+  AI_QUOTA_EXCEEDED: {
+    title: 'AI usage limit reached',
+    short: 'AI limit reached - try later',
+    detail: 'The configured AI usage limit for this account, guest browser or site has been reached. Saved paths and existing reports still work; try again after the quota window resets.',
+  },
   AI_TIMEOUT: {
     title: 'AI timed out',
     short: 'AI timed out · Retry',
