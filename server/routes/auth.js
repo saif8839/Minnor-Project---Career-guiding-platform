@@ -20,6 +20,7 @@ const {
   validateLoginPassword,
   validateNewPassword,
 } = require('../utils/validation');
+const { isMentorshipEnabled } = require('../utils/featureFlags');
 
 // A real bcrypt comparison for unknown emails keeps failed-login timing similar.
 const DUMMY_HASH = '$2b$12$EKaL9EXuu9WUiJGJdMKrWOlgxMdPNOdIRq5aLXtk0UvOtuTpAR.02';
@@ -61,7 +62,7 @@ router.post('/register', async (req, res) => {
     const name = validateName(body.name);
     const email = validateEmail(body.email);
     const password = validateNewPassword(body.password);
-    const requestExpert = body.requestExpert === true;
+    const requestExpert = isMentorshipEnabled() && body.requestExpert === true;
 
     const existing = await User.findOne({ email }).select('_id');
     if (existing) {
@@ -239,6 +240,9 @@ router.delete('/account', authMiddleware, async (req, res) => {
 
 // POST /api/auth/request-expert
 router.post('/request-expert', authMiddleware, async (req, res) => {
+  if (!isMentorshipEnabled()) {
+    return res.status(404).json({ error: 'Mentorship is not available.', code: 'MENTORSHIP_DISABLED' });
+  }
   validateFields(req.body ?? {}, []);
   try {
     if (isApprovedExpert(req.user)) {

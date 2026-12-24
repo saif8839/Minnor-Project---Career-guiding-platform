@@ -15,7 +15,7 @@ const USAGE = `Usage:
   npm run approve-expert -- <email>
   npm run approve-expert -- --reject <email>
 
-Refuses to run when NODE_ENV=production.`;
+Refuses to run when NODE_ENV=production or ENABLE_MENTORSHIP is not true.`;
 
 async function audit() {
   const [pending, legacy, approved, rejected] = await Promise.all([
@@ -36,6 +36,11 @@ async function audit() {
 async function main() {
   if (process.env.NODE_ENV === 'production') {
     console.error('Refused: expert approval is disabled in production.');
+    process.exitCode = 1;
+    return;
+  }
+  if (process.env.ENABLE_MENTORSHIP !== 'true') {
+    console.error('Refused: mentorship is disabled (set ENABLE_MENTORSHIP=true to enable).');
     process.exitCode = 1;
     return;
   }

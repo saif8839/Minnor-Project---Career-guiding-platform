@@ -11,6 +11,7 @@ import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import { Field, Input } from '../components/ui/Input';
 import { buttonClasses } from '../utils/buttonClasses';
+import { ENABLE_MENTORSHIP } from '../utils/featureFlags';
 
 export default function Account() {
   const dispatch = useDispatch();
@@ -106,7 +107,7 @@ export default function Account() {
               <p className="mt-1 break-all text-body-sm text-text-secondary">{user?.email}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Badge variant="neutral">Role: {user?.role || 'student'}</Badge>
-                {user?.expertStatus && user.expertStatus !== 'none' && (
+                {ENABLE_MENTORSHIP && user?.expertStatus && user.expertStatus !== 'none' && (
                   <Badge variant={user.expertStatus === 'approved' ? 'warning' : 'neutral'}>
                     Mentor status: {user.expertStatus}
                   </Badge>
@@ -134,7 +135,8 @@ export default function Account() {
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-body-sm text-text-secondary marker:text-danger">
             <li>Sign you out of every session and device.</li>
             <li>Remove your account, saved reports and their Hindi translations.</li>
-            <li>Remove your linked mentor profile and short-lived AI usage counters.</li>
+            {ENABLE_MENTORSHIP && <li>Remove your linked mentor profile and short-lived AI usage counters.</li>}
+            {!ENABLE_MENTORSHIP && <li>Remove short-lived AI usage counters linked to your account.</li>}
             <li>Keep shared career-map nodes and legacy public mentor profiles that are not linked to your account.</li>
           </ul>
 

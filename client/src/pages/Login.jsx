@@ -61,7 +61,7 @@ export default function Login() {
           Welcome back to <span className="auth-title-accent">your path.</span>
         </>
       }
-      lede="Sign in to explore where your interests could lead and hear from mentors who have walked the path."
+      lede="Sign in to explore where your interests could lead and build your career roadmap."
       footer={
         <>
           New to CareerPath? <Link to="/signup">Create an account</Link>

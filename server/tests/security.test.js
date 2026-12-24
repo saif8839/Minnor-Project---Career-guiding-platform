@@ -143,6 +143,12 @@ test('summary HTTP smoke: a connected search-started path keeps its response sha
 });
 
 test('malformed JSON, body size, fields, media types, query parameters and API errors use safe JSON', async t => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const call = await api(t);
   const sentinel = 'private-fixture-detail';
   for (const [path, request, status] of [
@@ -170,6 +176,12 @@ test('malformed JSON, body size, fields, media types, query parameters and API e
 });
 
 test('API headers allow the configured frontend and reject unlisted origins', async t => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const origin = 'https://app.example.test';
   const call = await api(t, { NODE_ENV: 'production', CLIENT_URL: `${origin}/` });
   const response = await call('/experts', { headers: { Origin: origin } });
@@ -197,6 +209,12 @@ function assertLimited(response) {
 }
 
 test('public and authentication quotas return retry information and are separate', async t => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const call = await api(t, { API_RATE_LIMIT: 4, AUTH_RATE_LIMIT: 1 });
   assert.equal((await call('/auth/login', { body: {} })).status, 400);
   assertLimited(await call('/auth/register', { body: {} }));
@@ -226,6 +244,12 @@ test('one configurable AI quota covers all generators, leaving stored paths and 
 });
 
 test('mentor uploads normalize supported videos, reject invalid fields and leave legacy records intact', async t => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const call = await api(t);
   const video = 'ua-CiDNNj30';
   const canonical = `https://www.youtube.com/embed/${video}`;
@@ -256,6 +280,12 @@ test('mentor uploads normalize supported videos, reject invalid fields and leave
 });
 
 test('approval HTTP smoke: request review, approve via CLI, upload and read the public video', async t => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const call = await api(t);
   const email = 'smoke@example.test';
   const registration = await call('/auth/register', { body: { name: 'Smoke Mentor', email, password: 'SmokePass123' } });
@@ -266,7 +296,7 @@ test('approval HTTP smoke: request review, approve via CLI, upload and read the 
   const body = { name: 'Smoke Mentor', field: 'Teaching', videoUrl: 'https://youtu.be/ua-CiDNNj30' };
   assert.equal((await call('/experts/upload', { headers, body })).status, 403);
   await execFile(process.execPath, [path.resolve(__dirname, '../scripts/approve-expert.js'), email], {
-    cwd: __dirname, env: { ...process.env, NODE_ENV: 'development', DEV_MONGO_URI: testUri, MONGO_URI: '' },
+    cwd: __dirname, env: { ...process.env, NODE_ENV: 'development', ENABLE_MENTORSHIP: 'true', DEV_MONGO_URI: testUri, MONGO_URI: '' },
     timeout: 20000,
   });
   const upload = await call('/experts/upload', { headers, body });
@@ -276,4 +306,41 @@ test('approval HTTP smoke: request review, approve via CLI, upload and read the 
   assert.equal(listed.videoUrl, 'https://www.youtube.com/embed/ua-CiDNNj30');
   assert.equal(listed.isMentorUpload, true);
   assert.equal(listed.userId, undefined);
+});
+
+test('mentorship endpoints are unavailable when ENABLE_MENTORSHIP is disabled', async t => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  delete process.env.ENABLE_MENTORSHIP;
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
+  const call = await api(t);
+
+  const listing = await call('/experts');
+  assert.equal(listing.status, 404);
+  assert.equal(listing.body.code, 'MENTORSHIP_DISABLED');
+
+  const upload = await call('/experts/upload', {
+    headers: { Authorization: `Bearer ${token}` },
+    body: { name: 'Mentor', field: 'Careers', videoUrl: 'ua-CiDNNj30' },
+  });
+  assert.equal(upload.status, 404);
+  assert.equal(upload.body.code, 'MENTORSHIP_DISABLED');
+
+  const request = await call('/auth/request-expert', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(request.status, 404);
+  assert.equal(request.body.code, 'MENTORSHIP_DISABLED');
+
+  // Normal student registration still works; requestExpert is ignored when disabled.
+  const email = 'disabled-mentor@example.test';
+  const registration = await call('/auth/register', {
+    body: { name: 'Student', email, password: 'SmokePass123', requestExpert: true },
+  });
+  assert.equal(registration.status, 201);
+  assert.equal(registration.body.user.role, 'student');
+  assert.equal(registration.body.user.expertStatus, 'none');
 });

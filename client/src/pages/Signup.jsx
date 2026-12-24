@@ -9,6 +9,7 @@ import PasswordInput from '../components/PasswordInput';
 import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import { Field, Input } from '../components/ui/Input';
+import { ENABLE_MENTORSHIP } from '../utils/featureFlags';
 
 const roles = [
   {
@@ -76,7 +77,7 @@ export default function Signup() {
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
-        requestExpert,
+        requestExpert: ENABLE_MENTORSHIP && requestExpert,
       }),
     );
   };
@@ -90,7 +91,7 @@ export default function Signup() {
           Begin where <span className="auth-title-accent">curiosity leads.</span>
         </>
       }
-      lede="Set up a CareerPath account to explore career pathways and learn from mentors who have walked the path."
+      lede="Set up a CareerPath account to explore career pathways and build your career roadmap."
       footer={
         <>
           Already have an account? <Link to="/login">Sign in</Link>
@@ -160,52 +161,54 @@ export default function Signup() {
           />
         </Field>
 
-        <div className="role-select">
-          <p className="role-select__label" id="role-select-label">
-            I am joining as
-          </p>
-          <div className="role-grid" role="group" aria-labelledby="role-select-label">
-            {roles.map(({ value, label, icon: Icon, blurb }) => {
-              const selected = requestExpert === value;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  className="role-option"
-                  id={value ? 'role-expert' : 'role-student'}
-                  aria-pressed={selected}
-                  onClick={() => selectRole(value)}
-                  disabled={loading}
-                >
-                  <span className="role-option__top">
-                    <span className="role-option__icon">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    {selected && (
-                      <span className="role-option__check" aria-hidden="true">
-                        <Check className="h-3 w-3" strokeWidth={3} />
+        {ENABLE_MENTORSHIP && (
+          <div className="role-select">
+            <p className="role-select__label" id="role-select-label">
+              I am joining as
+            </p>
+            <div className="role-grid" role="group" aria-labelledby="role-select-label">
+              {roles.map(({ value, label, icon: Icon, blurb }) => {
+                const selected = requestExpert === value;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    className="role-option"
+                    id={value ? 'role-expert' : 'role-student'}
+                    aria-pressed={selected}
+                    onClick={() => selectRole(value)}
+                    disabled={loading}
+                  >
+                    <span className="role-option__top">
+                      <span className="role-option__icon">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
-                    )}
-                  </span>
-                  <span className="role-option__text">
-                    <strong>{label}</strong>
-                    <span className="role-option__hint">{blurb}</span>
-                  </span>
-                </button>
-              );
-            })}
+                      {selected && (
+                        <span className="role-option__check" aria-hidden="true">
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </span>
+                      )}
+                    </span>
+                    <span className="role-option__text">
+                      <strong>{label}</strong>
+                      <span className="role-option__hint">{blurb}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {requestExpert && (
+              <Alert
+                variant="info"
+                className="role-note"
+                title="Mentor access is reviewed before uploads."
+              >
+                After you sign up, your request will be marked pending while it is reviewed. You
+                keep student access in the meantime and can upload videos only once approved.
+              </Alert>
+            )}
           </div>
-          {requestExpert && (
-            <Alert
-              variant="info"
-              className="role-note"
-              title="Mentor access is reviewed before uploads."
-            >
-              After you sign up, your request will be marked pending while it is reviewed. You
-              keep student access in the meantime and can upload videos only once approved.
-            </Alert>
-          )}
-        </div>
+        )}
 
         {error && (
           <Alert variant="danger" className="auth-alert">
@@ -215,7 +218,7 @@ export default function Signup() {
 
         <p className="rounded-md border border-border bg-surface/60 px-3 py-2.5 text-xs leading-relaxed text-text-muted">
           Creating an account stores your name, email, a hashed password and role so you can sign in,
-          save reports and use mentor features. Do not reuse a password from another site. Read the{' '}
+          save reports and manage your account. Do not reuse a password from another site. Read the{' '}
           <Link to="/privacy" className="font-medium text-coral underline decoration-coral/50 underline-offset-2 hover:text-text-primary">
             Privacy Notice
           </Link>{' '}

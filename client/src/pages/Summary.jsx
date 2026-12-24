@@ -25,6 +25,7 @@ import { explorerPathForSummary } from '../utils/pathUrl';
 import { aiErrorDetail, aiErrorTitle } from '../utils/aiErrors';
 import { nextReportTab, REPORT_TABS } from '../utils/reportTabs';
 import { REPORT_LANGUAGES, reportCopy } from '../utils/reportLanguage';
+import { ENABLE_MENTORSHIP } from '../utils/featureFlags';
 import './workspace.css';
 
 const TAB_ICONS = { summary: FileText, skills: Wrench, roadmap: Route };
@@ -409,7 +410,7 @@ export default function Summary() {
                     ))}
                   </div>
                   <div className="report-actions">
-                    <Link className={buttonClasses()} to="/experts"><GraduationCap size={16} /> {copy.meetMentors}</Link>
+                    {ENABLE_MENTORSHIP && <Link className={buttonClasses()} to="/experts"><GraduationCap size={16} /> {copy.meetMentors}</Link>}
                     <Link className={buttonClasses({ variant: 'secondary' })} to={explorerPathForSummary(requestedNodeIds)}>{copy.continueExploring} <ArrowRight size={16} /></Link>
                     <Button variant="ghost" onClick={startOver}><RotateCcw size={15} /> {copy.startOver}</Button>
                     {data.summaryId && (isAuthenticated || guestToken) && (

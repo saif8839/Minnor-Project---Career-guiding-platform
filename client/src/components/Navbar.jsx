@@ -18,11 +18,12 @@ import { buttonClasses } from '../utils/buttonClasses';
 import Badge from './ui/Badge';
 import Skeleton from './ui/Skeleton';
 import Tooltip from './ui/Tooltip';
+import { ENABLE_MENTORSHIP } from '../utils/featureFlags';
 
 const baseNavItems = [
   { to: '/', label: 'Home', end: true },
   { to: '/tree', label: 'Explore' },
-  { to: '/experts', label: 'Mentors' },
+  ...(ENABLE_MENTORSHIP ? [{ to: '/experts', label: 'Mentors' }] : []),
 ];
 
 const focusRing =

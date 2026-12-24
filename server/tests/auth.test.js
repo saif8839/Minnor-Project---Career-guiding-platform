@@ -220,7 +220,13 @@ test('registration cannot self-grant expert privileges', async () => {
   assert.equal(result.body.user.expertStatus, 'none');
 });
 
-test('mentor requests are pending until explicitly approved', async () => {
+test('mentor requests are pending until explicitly approved', async (t) => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const email = unique();
   const registered = await call('POST', '/auth/register', {
     body: { name: 'Pending Mentor', email, password: PASSWORD, requestExpert: true },
@@ -253,7 +259,13 @@ test('mentor requests are pending until explicitly approved', async () => {
   assert.equal(again.body.code, 'EXPERT_ALREADY_APPROVED');
 });
 
-test('rejected requests keep student access and can be resubmitted', async () => {
+test('rejected requests keep student access and can be resubmitted', async (t) => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const email = unique();
   const registered = await call('POST', '/auth/register', {
     body: { name: 'Rejected Mentor', email, password: PASSWORD, requestExpert: true },
@@ -279,7 +291,13 @@ test('each login issues a distinct token for the same account', async () => {
   assert.notEqual(first.body.token, second.body.token);
 });
 
-test('legacy expert accounts are not implicitly approved and can request verification', async () => {
+test('legacy expert accounts are not implicitly approved and can request verification', async (t) => {
+  const previousMentorship = process.env.ENABLE_MENTORSHIP;
+  process.env.ENABLE_MENTORSHIP = 'true';
+  t.after(() => {
+    if (previousMentorship === undefined) delete process.env.ENABLE_MENTORSHIP;
+    else process.env.ENABLE_MENTORSHIP = previousMentorship;
+  });
   const email = unique();
   const legacy = await User.create({ name: 'Legacy Expert', email, password: PASSWORD, role: 'expert' });
   // Simulate a record created before expertStatus existed at all.

@@ -1,6 +1,6 @@
 # CareerPath – Career Counselling Application
 
-CareerPath is a modern, full-stack career guidance application. It features an interactive career tree that maps out educational pathways from 10th Class to specific job roles and skills, personalized career roadmap generation, and a directory of expert mentors.
+CareerPath is a modern, full-stack career guidance application. It features an interactive career tree that maps out educational pathways from 10th Class to specific job roles and skills, and personalized career roadmap generation. Mentorship features are available only when explicitly enabled by configuration.
 
 ## Tech Stack
 * **Frontend**: React, Vite, Redux Toolkit, React Router, Tailwind CSS v4.
@@ -130,13 +130,17 @@ Server variables are documented in `server/.env.example`:
 | `AI_QUOTA_GUEST_LIMIT` | Provider-call quota per guest IP hash per window; default 15 |
 | `AI_QUOTA_GLOBAL_LIMIT` | Provider-call quota across all users and guests per window; default 500 |
 | `AI_QUOTA_WINDOW_HOURS` | Fixed quota window length in hours; default 24 |
+| `ENABLE_MENTORSHIP` | Server mentorship feature flag (`true` to enable); default `false` |
 
 `NODE_ENV=test` uses much higher quota defaults only so unrelated test suites
 sharing one loopback IP stay deterministic; quota tests pass explicit values.
 Production and development always use the defaults above unless overridden.
 
 Client `VITE_API_URL` must include `/api` and is baked into the build;
-default `/api`, separate-host example `https://<api-host>/api`.
+default `/api`, separate-host example `https://<api-host>/api`. Client
+`VITE_ENABLE_MENTORSHIP` defaults to `false`; set `true` to show mentorship UI.
+Both client and server mentorship flags must be explicitly enabled to restore
+mentorship.
 
 ### AI provider configuration
 
@@ -252,9 +256,11 @@ default `/api`, separate-host example `https://<api-host>/api`.
   characters, at most 72 bytes, and at least one letter and one number. Login
   does not apply composition rules, so existing accounts keep working.
 - `User.expertStatus` is one of `none`, `pending`, `approved`, `rejected`.
-  `role` becomes `expert` only after approval. Students can request mentor
-  access with `POST /api/auth/request-expert`. Only approved experts can call
-  `POST /api/experts/upload`.
+  `role` becomes `expert` only after approval. When mentorship is enabled
+  (`ENABLE_MENTORSHIP=true`), students can request mentor access with
+  `POST /api/auth/request-expert` and only approved experts can call
+  `POST /api/experts/upload`. When disabled (default), mentor endpoints return
+  `404 MENTORSHIP_DISABLED`.
 - Auth endpoints return `{ error, code }` for failures and never include password
   hashes. Distinct codes: `TOKEN_MISSING`, `TOKEN_EXPIRED`, `TOKEN_INVALID`,
   `SESSION_REVOKED`, `REFRESH_MISSING`, `REFRESH_INVALID`, `SESSION_REUSED`,
@@ -263,14 +269,19 @@ default `/api`, separate-host example `https://<api-host>/api`.
 
 ### Expert approval in development
 
+Mentorship is disabled by default. To use mentor flows in development, set
+`ENABLE_MENTORSHIP=true` (server) and `VITE_ENABLE_MENTORSHIP=true` (client),
+then restart both processes.
+
 ```sh
 npm run approve-expert --prefix server -- --audit
 npm run approve-expert --prefix server -- someone@example.com
 npm run approve-expert --prefix server -- --reject someone@example.com
 ```
 
-The tool refuses to run when `NODE_ENV=production`. There is no admin dashboard
-yet; that is reserved for a later phase.
+The tool refuses to run when `NODE_ENV=production` or when
+`ENABLE_MENTORSHIP` is not `true`. There is no admin dashboard yet; that is
+reserved for a later phase.
 
 ### Existing expert accounts (migration policy)
 

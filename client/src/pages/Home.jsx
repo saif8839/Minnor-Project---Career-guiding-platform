@@ -8,6 +8,7 @@ import SearchBar from '../components/SearchBar';
 import { CategoryIcon } from '../components/Category';
 import Wordmark from '../components/ui/Logo';
 import { buttonClasses } from '../utils/buttonClasses';
+import { ENABLE_MENTORSHIP } from '../utils/featureFlags';
 import PathStudy from './PathStudy';
 import './home.css';
 
@@ -75,17 +76,19 @@ function FeatureShowcase() {
             <span>Timeline</span><span>Outcomes</span><span>Advice</span>
           </div>
         </article>
-        <article className="atlas-feature atlas-mentor-card">
-          <div className="atlas-sound" aria-hidden="true">
-            {[12, 20, 14, 32, 48, 27, 61, 83, 54, 95, 70, 42, 62, 38, 23, 34, 14].map((height, i) => (
-              <i key={i} style={{ height: `${height}%` }} />
-            ))}
-          </div>
-          <p className="atlas-label"><AudioLines size={16} /> Perspectives</p>
-          <h3>Hear from mentors.</h3>
-          <p>Watch professionals share what studying and working in their fields is really like.</p>
-          <Link to="/experts" className="atlas-inline-link"><Video size={16} /> Meet the mentors <ArrowUpRight size={15} /></Link>
-        </article>
+        {ENABLE_MENTORSHIP && (
+          <article className="atlas-feature atlas-mentor-card">
+            <div className="atlas-sound" aria-hidden="true">
+              {[12, 20, 14, 32, 48, 27, 61, 83, 54, 95, 70, 42, 62, 38, 23, 34, 14].map((height, i) => (
+                <i key={i} style={{ height: `${height}%` }} />
+              ))}
+            </div>
+            <p className="atlas-label"><AudioLines size={16} /> Perspectives</p>
+            <h3>Hear from mentors.</h3>
+            <p>Watch professionals share what studying and working in their fields is really like.</p>
+            <Link to="/experts" className="atlas-inline-link"><Video size={16} /> Meet the mentors <ArrowUpRight size={15} /></Link>
+          </article>
+        )}
       </div>
     </section>
   );
@@ -149,7 +152,7 @@ export default function Home() {
           <a href="#field-guide">Field guide</a>
           <a href="#how-it-works">How it works</a>
           <Link to="/tree">Career tree</Link>
-          <Link to="/experts">Mentors</Link>
+          {ENABLE_MENTORSHIP && <Link to="/experts">Mentors</Link>}
           <Link to="/privacy">Privacy</Link>
         </nav>
       </footer>

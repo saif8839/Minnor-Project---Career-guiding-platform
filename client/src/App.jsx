@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { ArrowLeft, Compass } from 'lucide-react';
 import store from './store/store';
@@ -10,6 +10,7 @@ import SiteFooter from './components/SiteFooter';
 import ProtectedRoute from './components/ProtectedRoute';
 import Card from './components/ui/Card';
 import { buttonClasses } from './utils/buttonClasses';
+import { ENABLE_MENTORSHIP } from './utils/featureFlags';
 
 /* Secondary routes are lazy-loaded so the initial Home page load only
    carries the shell, session bootstrap and Home itself. CareerGraph
@@ -47,7 +48,7 @@ export default function App() {
                 <Route path="/tree" element={<Tree />} />
                 <Route path="/summary" element={<Summary />} />
                 <Route path="/summary/:id" element={<Summary />} />
-                <Route path="/experts" element={<Experts />} />
+                <Route path="/experts" element={ENABLE_MENTORSHIP ? <Experts /> : <Navigate to="/tree" replace />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<Signup />} />
                 <Route path="/privacy" element={<Privacy />} />
@@ -56,9 +57,13 @@ export default function App() {
                 <Route
                   path="/upload"
                   element={
-                    <ProtectedRoute requireRole="expert">
-                      <Experts />
-                    </ProtectedRoute>
+                    ENABLE_MENTORSHIP ? (
+                      <ProtectedRoute requireRole="expert">
+                        <Experts />
+                      </ProtectedRoute>
+                    ) : (
+                      <Navigate to="/tree" replace />
+                    )
                   }
                 />
                 {/* 404 fallback */}

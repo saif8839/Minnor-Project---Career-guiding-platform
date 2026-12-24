@@ -3,6 +3,14 @@ const Expert = require('../models/Expert');
 const { authMiddleware, expertOnly } = require('../middleware/authMiddleware');
 const { validateFields, textField, ValidationError } = require('../utils/validation');
 const { youtubeEmbedUrl } = require('../utils/youtube');
+const { isMentorshipEnabled } = require('../utils/featureFlags');
+
+router.use((req, res, next) => {
+  if (!isMentorshipEnabled()) {
+    return res.status(404).json({ error: 'Mentorship is not available.', code: 'MENTORSHIP_DISABLED' });
+  }
+  return next();
+});
 
 // Never expose the mentor account identifier; the boolean preserves the public label.
 function publicExpert(expert) {
