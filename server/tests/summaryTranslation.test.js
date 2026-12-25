@@ -447,3 +447,140 @@ test('translation requests share the existing AI quota and cache hits do not con
   assert.equal(response.status, 429);
   assert.equal(response.body.code, 'RATE_LIMITED');
 });
+
+function deferredTranslation() {
+  let release;
+  let enteredResolve;
+  const entered = new Promise(resolve => { enteredResolve = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  return {
+    entered,
+    release,
+    install(impl = async () => translationsFor()) {
+      translationImpl = async (...args) => {
+        enteredResolve();
+        await gate;
+        return impl(...args);
+      };
+    },
+  };
+}
+
+test('deleting a report during an in-flight translation returns no stale content and never resurrects it', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const summaryId = response.body.summaryId;
+  const guestToken = response.body.guestToken;
+
+  const paused = deferredTranslation();
+  paused.install();
+  const pending = call(`/summary/${summaryId}/translate`, {
+    body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken },
+  });
+  await paused.entered;
+  assert.equal(translationCalls, 1);
+
+  const deleted = await call(`/summary/${summaryId}`, {
+    method: 'DELETE', headers: { 'X-Report-Token': guestToken },
+  });
+  assert.equal(deleted.status, 204);
+  assert.equal(await Summary.countDocuments({ _id: summaryId }), 0);
+
+  paused.release();
+  response = await pending;
+  assert.equal(response.status, 404, 'translation of a deleted report must not report success');
+  assert.deepEqual(response.body, { error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+  assert.equal(JSON.stringify(response.body).includes(hindiReport().estimatedTimeline), false);
+  assert.equal(await Summary.countDocuments({ _id: summaryId }), 0, 'deleted report is not recreated');
+  assert.equal(translationCalls, 1);
+});
+
+test('a content-version change during translation persists nothing and returns a sanitized error', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const summaryId = response.body.summaryId;
+  const guestToken = response.body.guestToken;
+
+  const paused = deferredTranslation();
+  paused.install();
+  const pending = call(`/summary/${summaryId}/translate`, {
+    body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken },
+  });
+  await paused.entered;
+
+  // Changing stored report content bumps contentVersion to 2 and clears
+  // embedded translations while the version-1 translation is still running.
+  await Summary.updateOne({ _id: summaryId }, { $set: { estimatedTimeline: '5 years' } });
+  const changed = await Summary.findById(summaryId).lean();
+  assert.equal(changed.contentVersion, 2);
+  assert.equal(changed.translations.length, 0);
+
+  paused.release();
+  response = await pending;
+  assert.equal(response.status, 404);
+  assert.deepEqual(response.body, { error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+  const saved = await Summary.findById(summaryId).lean();
+  assert.equal(saved.contentVersion, 2);
+  assert.equal(saved.estimatedTimeline, '5 years');
+  assert.equal(saved.translations.length, 0, 'stale translation for version 1 is never persisted');
+});
+
+test('guest capability expiry during translation never persists or leaks the translation', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const summaryId = response.body.summaryId;
+  const guestToken = response.body.guestToken;
+
+  const paused = deferredTranslation();
+  paused.install();
+  const pending = call(`/summary/${summaryId}/translate`, {
+    body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken },
+  });
+  await paused.entered;
+
+  await Summary.updateOne({ _id: summaryId }, { $set: { guestTokenExpiresAt: new Date(Date.now() - 1000) } });
+  paused.release();
+  response = await pending;
+  assert.equal(response.status, 404);
+  assert.deepEqual(response.body, { error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
+  assert.equal(JSON.stringify(response.body).includes(hindiReport().estimatedTimeline), false);
+  const saved = await Summary.findById(summaryId).lean();
+  assert.equal(saved.translations.length, 0, 'unauthorized translation is not persisted');
+});
+
+test('concurrent translation requests store one translation and reuse the shared cached result', async (t) => {
+  const call = await api(t);
+  const [root, child] = await path();
+  let response = await call('/summary', { body: { nodeIds: [root.id, child.id] } });
+  const summaryId = response.body.summaryId;
+  const guestToken = response.body.guestToken;
+
+  const paused = deferredTranslation();
+  paused.install();
+  const first = call(`/summary/${summaryId}/translate`, {
+    body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken },
+  });
+  const second = call(`/summary/${summaryId}/translate`, {
+    body: { language: 'hi' }, headers: { 'X-Report-Token': guestToken },
+  });
+  await paused.entered;
+  // Give the second request time to join the shared in-flight generation.
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(translationCalls, 1, 'concurrent identical translations share one provider call');
+  paused.release();
+  const responses = await Promise.all([first, second]);
+  assert.deepEqual(responses.map(item => item.status), [200, 200]);
+  assert.deepEqual(responses.map(item => item.body.cached).sort(), [false, true]);
+  for (const item of responses) {
+    assert.deepEqual(item.body.essentialSkills, hindiReport().essentialSkills);
+    assert.equal(item.body.contentVersion, 1);
+    assert.equal(item.body.language, 'hi');
+  }
+  const saved = await Summary.findById(summaryId).lean();
+  assert.equal(saved.translations.length, 1, 'the translation is cached exactly once');
+  assert.equal(saved.translations[0].contentVersion, 1);
+  assert.equal(translationCalls, 1);
+});

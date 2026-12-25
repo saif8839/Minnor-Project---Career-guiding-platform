@@ -23,8 +23,10 @@ const User = require('../models/User');
 const Session = require('../models/Session');
 const Expert = require('../models/Expert');
 const AiUsage = require('../models/AiUsage');
+const AccountTombstone = require('../models/AccountTombstone');
 const { hashToken, randomToken, guestTokenExpiry } = require('../utils/session');
 const { purgeExpiredGuestReports, guestPurgeFilter } = require('../services/retention');
+const { markAccountDeleted } = require('../services/accountLifecycle');
 const { accessTokenFor } = require('./helpers/auth');
 
 const DAY = 86_400_000;
@@ -133,6 +135,7 @@ beforeEach(async () => {
   await Promise.all([
     Node.deleteMany({}), Summary.deleteMany({}), User.deleteMany({}),
     Session.deleteMany({}), Expert.deleteMany({}), AiUsage.deleteMany({}),
+    AccountTombstone.deleteMany({}),
   ]);
   providerCalls = [];
   providerImpl = async () => { throw new Error('unconfigured provider call'); };
@@ -339,13 +342,112 @@ test('account deletion during an in-flight summary request does not recreate a r
   assert.equal(deleted.status, 204, 'account deletion succeeds');
   assert.equal(await User.findById(user._id), null, 'account is erased');
 
+  assert.ok(await AccountTombstone.findById(user._id), 'deletion writes a durable marker');
   releaseProvider();
   const response = await generation;
   assert.equal(response.status, 401, 'in-flight generation completing after deletion must not create a report');
   assert.equal(response.body.code, 'SESSION_REVOKED');
+  assert.equal(Object.hasOwn(response.body, 'summaryId'), false, 'deleted account receives no report ID');
   assert.equal(await Summary.countDocuments({ userId: user._id }), 0, 'no report is recreated for the deleted account');
   assert.equal(await Session.countDocuments({ userId: user._id }), 0, 'all sessions are revoked');
   assert.equal(await Node.countDocuments({}), 2, 'shared career nodes are preserved');
+});
+
+test('account deletion writes the durable tombstone before cleanup and retains it', async (t) => {
+  const call = await api(t);
+  const user = await userFixture('tombstone@example.test');
+  const token = await accessTokenFor(user);
+  const root = await node('Root', 'branch');
+  const child = await node('Job', 'job', root._id);
+  providerImpl = async () => reportFixture();
+  let response = await call('/summary', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    body: { nodeIds: [root._id, child._id] },
+  });
+  assert.equal(response.status, 200);
+  const summaryId = response.body.summaryId;
+
+  response = await call('/auth/account', {
+    method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+    body: { password: 'Fixture123', confirm: 'DELETE' },
+  });
+  assert.equal(response.status, 204);
+  const tombstone = await AccountTombstone.findById(user._id).lean();
+  assert.ok(tombstone);
+  assert.ok(tombstone.deletedAt instanceof Date);
+  assert.equal(await User.findById(user._id), null);
+  assert.equal(await Summary.findById(summaryId), null);
+  assert.equal(await Summary.countDocuments({ userId: user._id }), 0);
+  assert.equal(await Session.countDocuments({ userId: user._id }), 0);
+  assert.equal(await AccountTombstone.countDocuments({ _id: user._id }), 1, 'tombstone is kept after cleanup');
+
+  // A late request using the revoked token cannot generate or persist a report.
+  // Account deletion revokes sessions, so the bearer token is rejected by auth
+  // middleware as session-revoked before any provider work or report write.
+  const providerCallsBefore = providerCalls.length;
+  response = await call('/summary', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    body: { nodeIds: [root._id, child._id] },
+  });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'SESSION_REVOKED');
+  assert.equal(Object.hasOwn(response.body, 'summaryId'), false);
+  assert.equal(providerCalls.length, providerCallsBefore);
+  assert.equal(await Summary.countDocuments({ userId: user._id }), 0);
+});
+
+test('a tombstoned account is rejected before generation even before cleanup finishes', async (t) => {
+  const call = await api(t);
+  const user = await userFixture('marker-first@example.test');
+  const token = await accessTokenFor(user);
+  const root = await node('Root', 'branch');
+  const child = await node('Job', 'job', root._id);
+  // Deletion marker exists while the user row and session are still present;
+  // this is the inverse ordering of pause-generation -> delete -> resume.
+  await markAccountDeleted(user._id);
+  providerImpl = async () => reportFixture();
+  const response = await call('/summary', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    body: { nodeIds: [root._id, child._id] },
+  });
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, 'SESSION_REVOKED');
+  assert.equal(Object.hasOwn(response.body, 'summaryId'), false);
+  assert.equal(providerCalls.length, 0, 'no AI call is made for a tombstoned account');
+  assert.equal(await Summary.countDocuments({ userId: user._id }), 0);
+  assert.equal(await Node.countDocuments({}), 2, 'shared career nodes are preserved');
+});
+
+test('a deletion marker written between report insertion and the post-create check removes the report', async (t) => {
+  const call = await api(t);
+  const user = await userFixture('late-marker@example.test');
+  const token = await accessTokenFor(user);
+  const root = await node('Root', 'branch');
+  const child = await node('Job', 'job', root._id);
+  providerImpl = async () => reportFixture();
+
+  const originalCreate = Summary.create;
+  Summary.create = async function patchedCreate(...args) {
+    const created = await originalCreate.apply(this, args);
+    // Simulate account deletion starting right after insertion, before the
+    // route's compensating post-create check runs.
+    await markAccountDeleted(user._id);
+    return created;
+  };
+  try {
+    const response = await call('/summary', {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      body: { nodeIds: [root._id, child._id] },
+    });
+    assert.equal(response.status, 401);
+    assert.equal(response.body.code, 'SESSION_REVOKED');
+    assert.equal(Object.hasOwn(response.body, 'summaryId'), false);
+    assert.equal(providerCalls.length, 1);
+    assert.equal(await Summary.countDocuments({ userId: user._id }), 0,
+      'the route deletes its own report when the account becomes inactive');
+  } finally {
+    Summary.create = originalCreate;
+  }
 });
 
 // ---------------------------------------------------------------------------

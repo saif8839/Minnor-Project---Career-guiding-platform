@@ -5,6 +5,7 @@ import { Compass, Flag, GitBranch, Search, Sparkles } from 'lucide-react';
 import { addToPath, chooseGraphNode, clearRestore, fetchChildren, generateChildren, resetTree, restorePath, selectPathStep, toggleBranchAndLoad } from '../store/slices/treeSlice';
 import { validSelectedPath } from '../store/graphPath';
 import { parsePathParam, serializePathParam, shouldRestorePath } from '../utils/pathUrl';
+import { shouldAutoLoadBranch } from '../utils/treeAutoLoad';
 import { fetchSummary } from '../store/slices/summarySlice';
 import NodeCard from '../components/NodeCard';
 import PathPanel from '../components/PathPanel';
@@ -83,10 +84,22 @@ export default function Tree() {
   }, [selectedPath, pathParam, pathIssue, restore.loading, restore.error, setSearchParams]);
 
   // Returning from a report should resume the last selected branch, not its root.
+  // In List view, single-node starting paths and restored paths also load the
+  // active branch's stored children (never AI generation) through the cached,
+  // deduplicated fetch action.
   useEffect(() => {
-    if (pathParam && !restore.error && !pathIssue) return;
-    if (view === 'list' || branchId === 'root') dispatch(fetchChildren(branchId));
-  }, [branchId, view, dispatch, pathParam, restore.error, pathIssue]);
+    const pathRestorePending = Boolean(
+      pathParam && !pathIssue && !restore.error &&
+      (restore.loading || shouldRestorePath(pathParam, lastWritten.current)),
+    );
+    if (!shouldAutoLoadBranch({
+      view, branchId, graphChildren, branches,
+      pathRestorePending,
+      restoreError: Boolean(restore.error),
+    })) return;
+    dispatch(fetchChildren(branchId));
+  }, [branchId, view, dispatch, pathParam, restore.loading, restore.error, restore.ids.length,
+    graphChildren, branches, pathIssue, lastWritten]);
 
   function clearSharedPath() {
     requested.current = pathParam;

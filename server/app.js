@@ -36,8 +36,8 @@ function createApp(env = process.env) {
   });
   app.use(cors({
     origin: [...origins], credentials: true, methods: ['GET', 'HEAD', 'POST', 'DELETE'],
-    allowedHeaders: ['Authorization', 'Content-Type', 'X-CSRF', 'X-Report-Token'],
-    exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'X-Can-Generate'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-CSRF', 'X-Report-Token', 'X-Node-Access'],
+    exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'X-Can-Generate', 'X-Node-Access'],
   }));
   app.locals.allowedOrigins = [...origins];
   app.use('/api', createLimit('API', env.API_RATE_LIMIT, 180, 1));
@@ -76,7 +76,12 @@ function createApp(env = process.env) {
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err instanceof ValidationError) return res.status(400).json({ error: err.message, code: err.code });
-    if (err instanceof AIRequestError) return res.status(err.status).json({ error: err.message, code: err.code });
+    if (err instanceof AIRequestError) {
+      if (err.code === 'AI_QUOTA_EXCEEDED' && Number.isFinite(err.retryAfterSeconds)) {
+        res.set('Retry-After', String(Math.max(1, Math.ceil(err.retryAfterSeconds))));
+      }
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     // Parser and routing errors can include raw input. Never serialize them.
     const errors = {
       400: ['Malformed request.', 'BAD_REQUEST'],

@@ -14,6 +14,17 @@ const nodeSchema = new mongoose.Schema(
     parentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Node', default: null },
     generatedKey: String,
     origin: { type: String, enum: ['search', 'expansion'] },
+    // Internal generated-content privacy metadata. Never serialized publicly.
+    // reviewStatus separates automatic sanitization from operator approval.
+    // Newly generated nodes start pending and are not publicly listable/browsable.
+    sensitiveTokenHashes: { type: [String], default: undefined },
+    contentPolicyVersion: { type: Number, default: undefined },
+    reviewStatus: { type: String, enum: ['pending', 'approved', 'rejected'], default: undefined },
+    safetyStatus: { type: String, enum: ['auto_sanitized', 'flagged'], default: undefined },
+    sanitizedAt: { type: Date, default: undefined },
+    quarantined: { type: Boolean, default: undefined },
+    quarantinedAt: { type: Date, default: undefined },
+    quarantineReason: { type: String, default: undefined },
   },
   { timestamps: true }
 );

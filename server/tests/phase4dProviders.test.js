@@ -100,6 +100,8 @@ const summaryReply = (overrides = {}) => ({
   ...overrides,
 });
 
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'isolated-phase4d-jwt-secret';
+
 let mongo;
 let server;
 let base;
@@ -142,18 +144,18 @@ beforeEach(async () => {
   };
 });
 
-async function post(path, body) {
+async function post(path, body, headers = {}) {
   const response = await realFetch(base + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
   const text = await response.text();
-  return { status: response.status, body: text ? JSON.parse(text) : null };
+  return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
 }
 
-async function get(path) {
-  const response = await realFetch(base + path);
+async function get(path, headers = {}) {
+  const response = await realFetch(base + path, { headers });
   const text = await response.text();
   return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
 }
@@ -464,6 +466,8 @@ test('dynamic search persists deduplicated Groq nodes, explores branches, shares
   // Explicit arbitrary degree/course query: stored results stay first, generated nodes are validated and persisted.
   const generated = await post('/search/generate', { q: 'Bachelor of Design in Sustainable Fashion' });
   assert.equal(generated.status, 200);
+  const nodeAccess = generated.headers.get('x-node-access');
+  const accessHeaders = nodeAccess ? { 'X-Node-Access': nodeAccess } : {};
   assert.equal(fetchCalls.length, 1);
   assert.equal(generated.body[0]._id, String(stored._id));
   const generatedRoots = generated.body.filter(node => node._id !== String(stored._id));
@@ -477,25 +481,28 @@ test('dynamic search persists deduplicated Groq nodes, explores branches, shares
   const rootsAfter = await get('/nodes');
   assert.equal(rootsAfter.body.some(node => node._id === chosen._id), false);
 
+  // Pending generated nodes are not publicly listed/searchable by ID alone (B1 policy).
   const storedAfter = await get(`/search?q=${encodeURIComponent('Sustainable Fashion')}`);
   assert.equal(storedAfter.status, 200);
-  assert.ok(storedAfter.body.some(node => node._id === chosen._id));
+  assert.equal(storedAfter.body.some(node => node._id === chosen._id), false);
   assert.equal(fetchCalls.length, 1);
 
-  // Shared-path endpoint can read generated nodes without AI.
-  const single = await get(`/nodes/single/${chosen._id}`);
-  assert.equal(single.status, 200);
+  // Scoped capability allows reading pending generated node for exploration workflow.
+  const single = await get(`/nodes/single/${chosen._id}`, accessHeaders);
+  assert.equal(single.status, 200, JSON.stringify({nodeAccess, chosen: chosen?._id, headers: Object.fromEntries([...generated.headers.entries()])}));
   assert.equal(single.body.label, 'Sustainable Fashion Designer');
 
   // Explicit branch generation stores validated, deduplicated children with the right parent link.
-  const childResult = await post(`/nodes/${chosen._id}/generate`, {});
+  const childResult = await post(`/nodes/${chosen._id}/generate`, {}, accessHeaders);
   assert.equal(childResult.status, 200);
+  const childAccess = [nodeAccess, childResult.headers.get('x-node-access')].filter(Boolean).join(',');
+  const childHeaders = childAccess ? { 'X-Node-Access': childAccess } : {};
   assert.equal(fetchCalls.length, 2);
   assert.equal(childResult.body.length, 1);
   assert.equal(childResult.body[0].label, 'Circular Materials');
   assert.equal(childResult.body[0].parentId, chosen._id);
   assert.equal(childResult.body[0].origin, 'expansion');
-  const storedChildren = await get(`/nodes/${chosen._id}`);
+  const storedChildren = await get(`/nodes/${chosen._id}`, childHeaders);
   assert.equal(storedChildren.status, 200);
   assert.equal(storedChildren.headers.get('x-can-generate'), 'false');
   assert.deepEqual(storedChildren.body.map(node => node._id), [childResult.body[0]._id]);
@@ -503,7 +510,7 @@ test('dynamic search persists deduplicated Groq nodes, explores branches, shares
 
   // Guest summary uses AI once, stores ownership as null and has no fallback code.
   const child = childResult.body[0];
-  const summary = await post('/summary', { nodeIds: [chosen._id, child._id] });
+  const summary = await post('/summary', { nodeIds: [chosen._id, child._id] }, childHeaders);
   assert.equal(summary.status, 200);
   assert.equal(fetchCalls.length, 3);
   assert.equal(summary.body.fallback, undefined);

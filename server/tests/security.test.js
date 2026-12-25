@@ -231,12 +231,15 @@ test('one configurable AI quota covers all generators, leaving stored paths and 
   assert.equal(expanded.body[0].parentId, leaf.id);
   assert.notEqual(expanded.body[0]._id, suppliedId);
   assert.equal(expanded.body[0].unexpected, undefined);
+  const expandedAccess = expanded.headers.get('x-node-access');
+  const expandedHeaders = expandedAccess ? { 'X-Node-Access': expandedAccess } : {};
   const openJob = await Node.create({ label: 'Open Job', category: 'job' });
   assertLimited(await call('/search/generate', { body: { q: 'Absent' } }));
   assertLimited(await call('/summary', { body: { nodeIds: [root.id] } }));
   assertLimited(await call(`/nodes/${openJob.id}/generate`, { body: {} }));
   assert.equal((await call(`/nodes/${root.id}`)).status, 200);
-  assert.equal((await call(`/nodes/${leaf.id}`)).body[0]._id, expanded.body[0]._id);
+  // Pending generated nodes are only visible with scoped capability (B1).
+  assert.equal((await call(`/nodes/${leaf.id}`, { headers: expandedHeaders })).body[0]._id, expanded.body[0]._id);
   await Node.insertMany(['One', 'Two', 'Three'].map(n => ({ label: `Known ${n}`, category: 'skill' })));
   assert.equal((await call('/search?q=Known')).body.length, 3);
   assert.equal((await call('/search?q=MissingQuery')).status, 200);

@@ -46,15 +46,16 @@ async function node(label, category, parentId = null) {
 }
 
 async function api(t, env = {}) {
+  process.env.JWT_SECRET = 'isolated-supplemental-generation-secret';
   const app = createApp({ NODE_ENV: 'test', AI_RATE_LIMIT: '1000', ...env });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}/api`;
-  return async (path, { body, method } = {}) => {
+  return async (path, { body, method, headers = {} } = {}) => {
     const response = await fetch(base + path, {
       method: method || (body === undefined ? 'GET' : 'POST'),
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await response.text();
@@ -113,6 +114,8 @@ test('supplemental generation extends predefined branches with deduplicated, val
 
   response = await call(`/nodes/${parent._id}/generate`, { body: {} });
   assert.equal(response.status, 200);
+  const access = response.headers.get('x-node-access');
+  const headers = access ? { 'X-Node-Access': access } : {};
   assert.equal(childCalls, 1);
   assert.deepEqual(received.categories, ['job', 'skill']);
   assert.deepEqual(received.existingChildren, [
@@ -127,14 +130,18 @@ test('supplemental generation extends predefined branches with deduplicated, val
   assert.ok(await Node.findById(existingSkill._id));
 
   // Refresh returns predefined and generated children together; the one-batch cap disables more AI.
-  response = await call(`/nodes/${parent._id}`);
+  // Pending generated children require scoped capability (B1).
+  response = await call(`/nodes/${parent._id}`, { headers });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('x-can-generate'), 'false');
   assert.deepEqual(response.body.map(item => item.label).sort(), [
     'AutoCAD', 'Civil Engineer', 'Structural Design', 'Urban Planning',
   ]);
+  // Without capability, only approved/legacy children are public.
+  const publicOnly = await call(`/nodes/${parent._id}`);
+  assert.deepEqual(publicOnly.body.map(item => item.label).sort(), ['AutoCAD', 'Civil Engineer']);
 
-  response = await call(`/nodes/${parent._id}/generate`, { body: {} });
+  response = await call(`/nodes/${parent._id}/generate`, { body: {}, headers });
   assert.equal(response.status, 200);
   assert.equal(childCalls, 1);
   assert.equal(response.body.length, 4);
@@ -151,12 +158,17 @@ test('branches without children still generate and category, depth and productio
   assert.deepEqual(response.body, []);
   response = await call(`/nodes/${job._id}/generate`, { body: {} });
   assert.equal(response.status, 200);
+  const access = response.headers.get('x-node-access');
+  const headers = access ? { 'X-Node-Access': access } : {};
   assert.equal(childCalls, 1);
   assert.equal(response.body.length, 1);
   assert.equal(response.body[0].origin, 'expansion');
-  response = await call(`/nodes/${job._id}`);
+  response = await call(`/nodes/${job._id}`, { headers });
   assert.equal(response.headers.get('x-can-generate'), 'false');
   assert.equal(response.body.length, 1);
+  // Without capability, pending generated child is not public.
+  response = await call(`/nodes/${job._id}`);
+  assert.equal(response.body.length, 0);
 
   // Terminal skill parent and depth-6 parent remain ineligible even with stored children.
   const skill = await node('Communication Skill', 'skill');
@@ -288,21 +300,23 @@ test('supplemental generated options persist for refresh, sharing and guest summ
 
   let response = await call(`/nodes/${parent._id}/generate`, { body: {} });
   assert.equal(response.status, 200);
+  const access = response.headers.get('x-node-access');
+  const headers = access ? { 'X-Node-Access': access } : {};
   const generated = response.body[0];
   assert.equal(generated.parentId, parent.id);
   assert.equal(generated.origin, 'expansion');
 
-  response = await call(`/nodes/${parent._id}`);
+  response = await call(`/nodes/${parent._id}`, { headers });
   assert.equal(response.status, 200);
   assert.deepEqual(response.body.map(item => item.label).sort(), ['Civil Engineer', 'Structural Design']);
   assert.equal(response.body.find(item => item._id === generated._id).origin, 'expansion');
 
-  response = await call(`/nodes/single/${generated._id}`);
+  response = await call(`/nodes/single/${generated._id}`, { headers });
   assert.equal(response.status, 200);
   assert.equal(response.body.label, 'Structural Design');
   assert.equal(response.body.parentId, parent.id);
 
-  response = await call('/summary', { body: { nodeIds: [parent.id, generated._id] } });
+  response = await call('/summary', { body: { nodeIds: [parent.id, generated._id] }, headers });
   assert.equal(response.status, 200);
   assert.equal(summaryCalls, 1);
   assert.equal(response.body.fallback, undefined);

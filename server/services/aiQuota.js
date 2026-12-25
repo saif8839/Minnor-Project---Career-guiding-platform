@@ -87,9 +87,18 @@ async function releaseCounter(key) {
  * Throws a sanitized AI_QUOTA_EXCEEDED error when the identity or global limit
  * is exhausted; a failed reservation is rolled back immediately.
  */
+function quotaExceededError(nowMs, resetAtMs) {
+  const error = new AIRequestError('AI_QUOTA_EXCEEDED');
+  // Fixed-window reset time, expressed as whole seconds for Retry-After. No
+  // quota counts, identities or window internals are exposed to the client.
+  error.retryAfterSeconds = Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
+  return error;
+}
+
 async function reserveAiQuota(req, config = req.app.locals.aiQuota ?? quotaConfig(process.env)) {
   const now = new Date();
   const windowStartMs = Math.floor(now.getTime() / config.windowMs) * config.windowMs;
+  const resetAtMs = windowStartMs + config.windowMs;
   const windowStart = new Date(windowStartMs);
   // Keep one extra window so in-flight requests and clock skew cannot drop a
   // counter early; MongoDB TTL cleanup is asynchronous.
@@ -101,14 +110,14 @@ async function reserveAiQuota(req, config = req.app.locals.aiQuota ?? quotaConfi
   const identityCount = await incrementCounter(identityKey, windowStart, expiresAt, now);
   if (identityCount > identityLimit) {
     await releaseCounter(identityKey);
-    throw new AIRequestError('AI_QUOTA_EXCEEDED');
+    throw quotaExceededError(now.getTime(), resetAtMs);
   }
   const globalKey = `${prefix}global`;
   const globalCount = await incrementCounter(globalKey, windowStart, expiresAt, now);
   if (globalCount > config.globalLimit) {
     await releaseCounter(globalKey);
     await releaseCounter(identityKey);
-    throw new AIRequestError('AI_QUOTA_EXCEEDED');
+    throw quotaExceededError(now.getTime(), resetAtMs);
   }
 }
 

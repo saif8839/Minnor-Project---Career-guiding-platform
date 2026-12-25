@@ -1,7 +1,6 @@
 const router = require('express').Router();
 const Node = require('../models/Node');
 const Summary = require('../models/Summary');
-const User = require('../models/User');
 const { generatePathSummary, generateReportTranslation } = require('../utils/ai');
 const { validateReport, validateReportTranslation, normalizeReport } = require('../utils/aiOutput');
 const { AIRequestError } = require('../utils/aiRequest');
@@ -10,6 +9,16 @@ const { limitGeneration } = require('../middleware/rateLimits');
 const { isObjectId, validateFields, ValidationError } = require('../utils/validation');
 const { guestTokenExpiry, hashToken, randomToken, tokensMatch } = require('../utils/session');
 const { reserveAiQuota } = require('../services/aiQuota');
+const { PUBLIC_READ_FILTER, toPublicNode, nodeForAI } = require('../utils/generatedContent');
+const { canAccessPendingGeneratedNode } = require('../utils/nodeAccess');
+const {
+  ensureAccountActiveGuard,
+  isAccountActive,
+  isAccountDeleted,
+  reconcileDeletedAccount,
+  runInTransaction,
+  transactionsRequired,
+} = require('../services/accountLifecycle');
 
 // POST /api/summary
 router.post('/', optionalAuth, async (req, res, next) => {
@@ -20,26 +29,45 @@ router.post('/', optionalAuth, async (req, res, next) => {
   }
   const ids = nodeIds.map(id => id.toLowerCase());
   if (new Set(ids).size !== ids.length) throw new ValidationError('Path contains a repeated node.', 'INVALID_PATH');
-  const nodes = await Node.find({ _id: { $in: ids } }).select('label category description parentId').lean();
+  const nodes = await Node.find({ _id: { $in: ids } })
+    .select('label category description parentId icon tags origin contentPolicyVersion reviewStatus quarantined sensitiveTokenHashes')
+    .lean();
   if (nodes.length !== ids.length) {
     return res.status(404).json({ error: 'A path node was not found.', code: 'NODE_NOT_FOUND' });
   }
-  const byId = new Map(nodes.map(node => [String(node._id), node]));
+  const byId = new Map();
+  for (const node of nodes) {
+    const allowPending = canAccessPendingGeneratedNode(node._id, req);
+    const safe = toPublicNode(node, { allowPending });
+    if (safe) byId.set(String(safe._id), safe);
+  }
+  if (ids.some(id => !byId.has(id))) {
+    return res.status(404).json({ error: 'A path node was not found.', code: 'NODE_NOT_FOUND' });
+  }
   const ordered = ids.map(id => byId.get(id));
-  if (ordered.some((node, i) => i > 0 && !node.parentId?.equals(ordered[i - 1]._id))) {
+  if (ordered.some((node, i) => i > 0 && String(node.parentId) !== String(ordered[i - 1]._id))) {
     throw new ValidationError('Path nodes must follow parent–child links.', 'INVALID_PATH');
+  }
+  // If a durable deletion marker already exists, fail before spending an AI
+  // call or writing anything. A deletion that starts later is caught again
+  // before and after report insertion.
+  if (req.user && !(await isAccountActive(req.user._id))) {
+    return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_REVOKED' });
   }
   res.locals.path = ordered;
   next();
 }, limitGeneration, async (req, res) => {
   const ordered = res.locals.path;
-  const pathLabel = ordered.map(n => n.label).join(' → ');
+  // Provider and deterministic fallback text always use sanitized copies; a
+  // legacy node is never modified in the database.
+  const aiPath = ordered.map(node => nodeForAI(node) ?? node);
+  const pathLabel = aiPath.map(n => n.label).join(' → ');
   let report;
   let fallback;
   try {
-    const key = JSON.stringify(ordered.map(n => [n._id, n.label, n.category, n.description]));
+    const key = JSON.stringify(aiPath.map(n => [n._id, n.label, n.category, n.description]));
     const result = await req.app.locals.generate(`summary:${key}`, async () =>
-      validateReport(normalizeReport(await generatePathSummary(ordered))),
+      validateReport(normalizeReport(await generatePathSummary(aiPath))),
       () => reserveAiQuota(req));
     // Re-validate cached values so summaries cached before plain-text normalization stay safe.
     report = validateReport(normalizeReport(result));
@@ -52,26 +80,83 @@ router.post('/', optionalAuth, async (req, res, next) => {
       // Sanitized metadata only: never provider text, prompts or report content.
       console.warn('[summary] generation failed', JSON.stringify({ code: fallback, diagnostics: error.diagnostics }));
     }
-    report = generateFallbackReport(ordered);
+    report = generateFallbackReport(aiPath);
   }
-  // Re-verify the account still exists before persisting a report. An account
-  // (or its sessions) deleted while generation was in flight must not resurrect
-  // personal records: the authenticated `req.user` was validated when the
-  // request started, but the account can vanish while the AI call is in flight.
-  if (req.user) {
-    const current = await User.findById(req.user._id).select('_id').lean();
-    if (!current) {
-      return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_REVOKED' });
-    }
-  }
+  // Persist only while the account lifecycle is still active. AI has already
+  // completed above; the DB transaction (when supported) covers only the guarded
+  // lifecycle check/write and report insert.
   const { legacyFormat, ...sections } = report;
   const guestToken = req.user ? null : randomToken();
-  const summary = await Summary.create({
+  const summaryPayload = {
     userId: req.user?._id ?? null, nodePath: ordered.map(node => node._id),
     pathLabel, ...sections, legacyFormat: Boolean(legacyFormat), fallback: fallback || null,
     guestTokenHash: guestToken ? hashToken(guestToken) : null,
     guestTokenExpiresAt: guestToken ? guestTokenExpiry() : null,
-  });
+  };
+
+  let summary;
+  if (!req.user) {
+    summary = await Summary.create(summaryPayload);
+  } else {
+    const production = transactionsRequired(process.env);
+    try {
+      summary = await runInTransaction(async (session) => {
+        if (session) {
+          const active = await ensureAccountActiveGuard(req.user._id, session);
+          if (!active) {
+            const err = new Error('SESSION_REVOKED');
+            err.code = 'SESSION_REVOKED';
+            throw err;
+          }
+          const [created] = await Summary.create([summaryPayload], { session });
+          return created;
+        }
+        // Standalone development/test fallback: guarded check + compensating
+        // cleanup/reconciliation. Production requires transactions and never
+        // reaches this path.
+        if (production) {
+          const err = new Error('MongoDB transactions are required for account lifecycle safety in production.');
+          err.code = 'TRANSACTIONS_REQUIRED';
+          throw err;
+        }
+        if (!(await ensureAccountActiveGuard(req.user._id))) {
+          const err = new Error('SESSION_REVOKED');
+          err.code = 'SESSION_REVOKED';
+          throw err;
+        }
+        const created = await Summary.create(summaryPayload);
+        let active = false;
+        try {
+          active = await isAccountActive(req.user._id);
+        } catch (error) {
+          await Summary.deleteOne({ _id: created._id, userId: req.user._id }).catch(() => {});
+          throw error;
+        }
+        if (!active) {
+          await Summary.deleteOne({ _id: created._id, userId: req.user._id }).catch(() => {});
+          await reconcileDeletedAccount(req.user._id).catch(() => {});
+          const err = new Error('SESSION_REVOKED');
+          err.code = 'SESSION_REVOKED';
+          throw err;
+        }
+        return created;
+      }, { env: process.env, allowFallback: !production });
+    } catch (error) {
+      if (error?.code === 'SESSION_REVOKED') {
+        return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_REVOKED' });
+      }
+      if (error?.code === 'TRANSACTIONS_REQUIRED') {
+        return res.status(503).json({ error: 'Account lifecycle protection is unavailable. Please try again later.', code: 'LIFECYCLE_UNAVAILABLE' });
+      }
+      throw error;
+    }
+    // Standalone crash-window reconciliation: if deletion marker exists, remove
+    // any orphaned owned report created by an interrupted post-create path.
+    if (!production && await isAccountDeleted(req.user._id)) {
+      await reconcileDeletedAccount(req.user._id).catch(() => {});
+      return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_REVOKED' });
+    }
+  }
   res.json({
     pathLabel, ...sections, ...(legacyFormat && { legacyFormat: true }),
     summaryId: summary._id, contentVersion: summary.contentVersion ?? 1,
@@ -155,13 +240,34 @@ router.post('/:id/translate', optionalAuth, async (req, res, next) => {
     validateReportTranslation(await generateReportTranslation(source, language), source),
   () => reserveAiQuota(req));
   const entry = { language, contentVersion, ...translated, translatedAt: new Date() };
+  const now = new Date();
+  const ownerScope = summary.userId
+    ? { userId: summary.userId }
+    : {
+        userId: null,
+        guestTokenHash: summary.guestTokenHash,
+        $or: [{ guestTokenExpiresAt: null }, { guestTokenExpiresAt: { $gt: now } }],
+      };
+  // Only persist against the same existing, still-authorized report and the
+  // exact content version that was translated. Never upsert or recreate a
+  // report that was deleted while the provider call was in flight.
   const saved = await Summary.findOneAndUpdate(
-    { _id: summary._id, translations: { $not: { $elemMatch: { language, contentVersion } } } },
+    {
+      _id: summary._id,
+      contentVersion,
+      ...ownerScope,
+      translations: { $not: { $elemMatch: { language, contentVersion } } },
+    },
     { $push: { translations: entry } },
     { returnDocument: 'after' },
   );
-  if (!saved) {
-    const current = await Summary.findById(summary._id);
+  if (saved) {
+    return res.json({ summaryId: summary._id, contentVersion, language, ...translated, cached: false });
+  }
+  const current = await Summary.findById(summary._id).select('+guestTokenHash');
+  const currentVersion = current ? (current.contentVersion ?? 1) : null;
+  if (current && currentVersion === contentVersion &&
+      canAccessSummary(current, req.user, reportToken(req))) {
     const existing = storedTranslation(current, language, contentVersion);
     if (existing) {
       return res.json({
@@ -170,7 +276,7 @@ router.post('/:id/translate', optionalAuth, async (req, res, next) => {
       });
     }
   }
-  return res.json({ summaryId: summary._id, contentVersion, language, ...translated, cached: false });
+  return res.status(404).json({ error: 'Summary not found.', code: 'SUMMARY_NOT_FOUND' });
 });
 
 // Direct report access. This returns stored content only and never regenerates.
@@ -182,11 +288,16 @@ router.get('/:id', optionalAuth, async (req, res) => {
   }
   const nodeIds = summary.nodePath.map(String);
   const nodes = nodeIds.length
-    ? await Node.find({ _id: { $in: nodeIds } }).select('label category').lean()
+    ? await Node.find({ ...PUBLIC_READ_FILTER, _id: { $in: nodeIds } })
+      .select('label category description icon tags parentId origin contentPolicyVersion reviewStatus quarantined sensitiveTokenHashes')
+      .lean()
     : [];
-  const byId = new Map(nodes.map(node => [String(node._id), node]));
-  const path = nodeIds.map(id => byId.get(id)).filter(Boolean)
-    .map(node => ({ _id: node._id, label: node.label, category: node.category }));
+  const byId = new Map();
+  for (const node of nodes) {
+    const safe = toPublicNode(node);
+    if (safe) byId.set(String(safe._id), { _id: safe._id, label: safe.label, category: safe.category });
+  }
+  const path = nodeIds.map(id => byId.get(id)).filter(Boolean);
   return res.json(summaryPayload(summary, path));
 });
 

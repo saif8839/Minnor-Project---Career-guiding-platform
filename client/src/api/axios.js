@@ -8,12 +8,24 @@ let sessionRefreshHandler = null;
 // Incremented whenever the in-memory session identity changes (login, logout,
 // refresh, forced clear). Responses started under an older epoch are ignored.
 let authEpoch = 0;
+// Scoped capability for pending (unapproved) generated nodes. Not an auth token;
+// it only allows access to specific node IDs returned by generation endpoints.
+let nodeAccessTokens = [];
+export function setNodeAccessToken(token) {
+  if (!token) return;
+  const parts = String(token).split(',').map(v => v.trim()).filter(Boolean);
+  for (const p of parts) if (!nodeAccessTokens.includes(p)) nodeAccessTokens.push(p);
+  if (nodeAccessTokens.length > 20) nodeAccessTokens = nodeAccessTokens.slice(-20);
+}
+export function getNodeAccessToken() { return nodeAccessTokens.join(',') || null; }
+export function clearNodeAccessToken() { nodeAccessTokens = []; }
 
 const CREDENTIAL_ROUTES = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 
 export function setAccessToken(token) {
   accessToken = token || null;
   authEpoch++;
+  if (!token) clearNodeAccessToken();
 }
 
 export function getAccessToken() {
@@ -71,6 +83,10 @@ axiosInstance.interceptors.request.use(
     if (!isCredentialRequest(config.url) && accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
+    const nodeAccess = getNodeAccessToken();
+    if (!isCredentialRequest(config.url) && nodeAccess) {
+      config.headers['X-Node-Access'] = nodeAccess;
+    }
     config._authToken = accessToken;
     return config;
   },
@@ -78,7 +94,11 @@ axiosInstance.interceptors.request.use(
 );
 
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const token = response.headers?.['x-node-access'];
+    if (token) setNodeAccessToken(token);
+    return response;
+  },
   async (error) => {
     const config = error.config || {};
     const status = error.response?.status;

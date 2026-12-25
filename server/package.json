@@ -9,7 +9,9 @@
     "seed": "node seed.js",
     "approve-expert": "node scripts/approve-expert.js",
     "purge-expired": "node scripts/purge-expired.js",
-    "test": "node --test --test-concurrency=1 tests/*.test.js"
+    "audit-generated-nodes": "node scripts/audit-generated-nodes.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "reconcile-account-deletions": "node scripts/reconcile-account-deletions.js"
   },
   "keywords": [],
   "author": "",

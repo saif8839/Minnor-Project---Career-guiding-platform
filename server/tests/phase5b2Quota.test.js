@@ -235,31 +235,35 @@ test('database quota exhaustion returns sanitized 429 responses across all gener
 
   const failure = { error: new AIRequestError('AI_QUOTA_EXCEEDED').message, code: 'AI_QUOTA_EXCEEDED' };
   const authHeaders = { Authorization: `Bearer ${token}` };
+  const assertQuota429 = (result, label) => {
+    assert.equal(result.status, 429, label);
+    assert.deepEqual(result.body, failure, `${label} body must stay sanitized and exact`);
+    const retryAfter = result.headers.get('retry-after');
+    assert.ok(retryAfter, `${label} must include Retry-After`);
+    assert.match(retryAfter, /^[1-9]\d*$/, `${label} Retry-After must be integer seconds`);
+    const seconds = Number(retryAfter);
+    assert.ok(seconds >= 1 && seconds <= 24 * 3600, `${label} Retry-After must be within the quota window`);
+  };
 
   response = await call('/search/generate', { body: { q: 'Xyzzy Plugh Frobnicate' }, headers: authHeaders });
-  assert.equal(response.status, 429);
-  assert.deepEqual(response.body, failure);
+  assertQuota429(response, 'search quota exhaustion');
 
   const nodesBeforeBlocked = await Node.countDocuments({ parentId: branch._id });
   response = await call(`/nodes/${branch._id}/generate`, { body: {}, headers: authHeaders });
-  assert.equal(response.status, 429);
-  assert.deepEqual(response.body, failure);
+  assertQuota429(response, 'expansion quota exhaustion');
   assert.equal(await Node.countDocuments({ parentId: branch._id }), nodesBeforeBlocked);
 
   const summariesBefore = await Summary.countDocuments({});
   response = await call('/summary', { body: { nodeIds: [root.id, child.id] }, headers: authHeaders });
-  assert.equal(response.status, 429);
-  assert.deepEqual(response.body, failure);
+  assertQuota429(response, 'summary quota exhaustion');
   assert.equal(await Summary.countDocuments({}), summariesBefore, 'quota failure never stores a fallback report');
 
   response = await call(`/summary/${existing._id}/translate`, { body: { language: 'hi' }, headers: authHeaders });
-  assert.equal(response.status, 429);
-  assert.deepEqual(response.body, failure);
+  assertQuota429(response, 'translation quota exhaustion');
   assert.equal((await Summary.findById(existing._id)).translations.length, 0);
 
   response = await call('/skills/discover', { body: { skillIds: [skill.id] }, headers: authHeaders });
-  assert.equal(response.status, 429);
-  assert.deepEqual(response.body, failure);
+  assertQuota429(response, 'discovery quota exhaustion');
   assert.ok(await Node.findById(skill._id), 'selected skill exists but no discovery work was cached/saved');
 
   assert.equal(providerCalls.length, 1, 'rejected quota requests never call the provider');

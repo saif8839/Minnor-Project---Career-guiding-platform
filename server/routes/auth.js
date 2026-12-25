@@ -21,6 +21,12 @@ const {
   validateNewPassword,
 } = require('../utils/validation');
 const { isMentorshipEnabled } = require('../utils/featureFlags');
+const {
+  markAccountDeleted,
+  reconcileDeletedAccount,
+  runInTransaction,
+  transactionsRequired,
+} = require('../services/accountLifecycle');
 
 // A real bcrypt comparison for unknown emails keeps failed-login timing similar.
 const DUMMY_HASH = '$2b$12$EKaL9EXuu9WUiJGJdMKrWOlgxMdPNOdIRq5aLXtk0UvOtuTpAR.02';
@@ -222,18 +228,38 @@ router.delete('/account', authMiddleware, async (req, res) => {
       // re-authentication mismatch as an expired access token.
       return res.status(403).json({ error: 'Password is incorrect.', code: 'INVALID_CREDENTIALS' });
     }
-    await Session.deleteMany({ userId: user._id });
-    await Summary.deleteMany({ userId: user._id });
-    // Only mentor profiles owned by this account are removed; legacy public
-    // mentor records without a userId remain untouched.
-    await Expert.deleteMany({ userId: user._id });
-    // Quota counters are short-lived, but remove this account's counters now.
-    await AiUsage.deleteMany({ _id: { $regex: `:user:${user._id}$` } });
-    await User.deleteOne({ _id: user._id });
+    // The durable deletion marker wins any race with in-flight report
+    // persistence. In production this runs as a MongoDB transaction so deletion
+    // of personal records and the lifecycle guard commit atomically.
+    const production = transactionsRequired(process.env);
+    await runInTransaction(async (session) => {
+      if (session) {
+        await markAccountDeleted(user._id, new Date(), session);
+        await Summary.deleteMany({ userId: user._id }, { session });
+        await Session.deleteMany({ userId: user._id }, { session });
+        await Expert.deleteMany({ userId: user._id }, { session });
+        await AiUsage.deleteMany({ _id: { $regex: `:user:${user._id}$` } }, { session });
+        await User.deleteOne({ _id: user._id }, { session });
+        return;
+      }
+      if (production) {
+        const err = new Error('MongoDB transactions are required for account lifecycle safety in production.');
+        err.code = 'TRANSACTIONS_REQUIRED';
+        throw err;
+      }
+      // Standalone development/test fallback with idempotent reconciliation.
+      await markAccountDeleted(user._id);
+      await reconcileDeletedAccount(user._id);
+    }, { env: process.env, allowFallback: !production });
+    // Idempotent cleanup for interrupted standalone fallback runs.
+    if (!production) await reconcileDeletedAccount(user._id).catch(() => {});
     clearRefreshCookie(res);
     return res.status(204).end();
   } catch (err) {
     if (err instanceof ValidationError) return sendValidationError(res, err);
+    if (err?.code === 'TRANSACTIONS_REQUIRED') {
+      return res.status(503).json({ error: 'Account lifecycle protection is unavailable. Please try again later.', code: 'LIFECYCLE_UNAVAILABLE' });
+    }
     return res.status(500).json({ error: 'Account deletion failed. Please try again.', code: 'ACCOUNT_DELETION_FAILED' });
   }
 });

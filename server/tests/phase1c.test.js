@@ -127,10 +127,13 @@ test('stored browsing never calls AI or consumes the AI quota', async (t) => {
   childImpl = async () => [suggestion('Communication', 'skill')];
   response = await call(`/nodes/${job._id}/generate`, { body: {} });
   assert.equal(response.status, 200);
+  const access = response.headers.get('x-node-access');
+  const accessHeaders = access ? { 'X-Node-Access': access } : {};
   assert.equal(childCalls, 1);
 
   // Even after the AI quota is exhausted, stored paths and search keep working.
-  response = await call(`/nodes/${job._id}`);
+  // Pending generated children require scoped capability (B1), not public listing.
+  response = await call(`/nodes/${job._id}`, { headers: accessHeaders });
   assert.equal(response.status, 200);
   assert.equal(response.body.length, 1);
   response = await call('/search?q=Root');
@@ -167,10 +170,10 @@ test('explicit AI search validates, deduplicates, isolates root results, stays e
   assert.deepEqual((await call('/nodes')).body.map(n => n.label), beforeRoots);
   assert.ok(beforeRoots.includes(existingRoot.label));
 
-  // They are stored results and remain selectable for exploration.
+  // Pending generated nodes are not publicly searchable/listable by ID (B1).
   const stored = await call('/search?q=Zyx');
   assert.equal(stored.status, 200);
-  assert.ok(stored.body.some(n => n.label === 'Zyx Career'));
+  assert.equal(stored.body.some(n => n.label === 'Zyx Career'), false);
 
   // A repeated query reuses the cached successful generation (stored matches are < 3).
   const second = await call('/search/generate', { body: { q: 'zyx' } });
@@ -178,16 +181,25 @@ test('explicit AI search validates, deduplicates, isolates root results, stays e
   assert.deepEqual(second.body.map(n => n._id).sort(), first.body.map(n => n._id).sort());
   assert.equal(searchCalls, 1);
 
+  // Scoped capability (returned by generation) allows the exploration workflow.
+  const access = [first.headers.get('x-node-access'), second.headers.get('x-node-access')].filter(Boolean).join(',');
+  const accessHeaders = access ? { 'X-Node-Access': access } : {};
   const chosen = first.body.find(n => n.label === 'Zyx Career');
-  let response = await call(`/nodes/${chosen._id}`);
+  let response = await call(`/nodes/${chosen._id}`, { headers: accessHeaders });
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, []);
   assert.equal(response.headers.get('x-can-generate'), 'true');
   childImpl = async () => [suggestion('Zyx Learning', 'skill')];
-  response = await call(`/nodes/${chosen._id}/generate`, { body: {} });
+  response = await call(`/nodes/${chosen._id}/generate`, { body: {}, headers: accessHeaders });
   assert.equal(response.status, 200);
+  const childAccess = [access, response.headers.get('x-node-access')].filter(Boolean).join(',');
   assert.equal(response.body[0].parentId, chosen._id);
   assert.equal(childCalls, 1);
+  // Pending child is not public without capability.
+  const noAccessChild = await call(`/nodes/single/${response.body[0]._id}`);
+  assert.equal(noAccessChild.status, 404);
+  const withAccessChild = await call(`/nodes/single/${response.body[0]._id}`, { headers: { 'X-Node-Access': childAccess } });
+  assert.equal(withAccessChild.status, 200);
 });
 
 test('supplemental AI search generates when stored matches exist and reuses its cache', async (t) => {
@@ -309,18 +321,24 @@ test('child generation enforces transitions, deduplication, legacy reuse and con
   };
   response = await call(`/nodes/${job._id}/generate`, { body: {} });
   assert.equal(response.status, 200);
+  const childAccess = response.headers.get('x-node-access');
+  const childHeaders = childAccess ? { 'X-Node-Access': childAccess } : {};
   assert.deepEqual(received.categories, ['skill']);
   assert.equal(received.parent.label, 'Software Engineer');
   assert.deepEqual(response.body.map(n => n.label).sort(), ['Communication', 'Teamwork']);
   assert.equal(response.body.every(n => n.parentId === job.id && n.origin === 'expansion' && n.category === 'skill'), true);
   assert.equal(response.body.some(n => n._id === suppliedId || n.unexpected !== undefined), false);
 
-  // Stored children are returned without another provider call.
-  response = await call(`/nodes/${job._id}/generate`, { body: {} });
+  // Stored children are returned without another provider call (scoped capability required for pending nodes).
+  response = await call(`/nodes/${job._id}/generate`, { body: {}, headers: childHeaders });
   assert.equal(response.status, 200);
   assert.equal(response.body.length, 2);
   assert.equal(response.headers.get('x-can-generate'), 'false');
   assert.equal(childCalls, 1);
+  // Without capability, pending generated children are not public.
+  const noAccess = await call(`/nodes/${job._id}`);
+  assert.equal(noAccess.status, 200);
+  assert.equal(noAccess.body.length, 0);
 
   // Unmarked legacy siblings are reused as-is, never rewritten or duplicated.
   const legacyParent = await node('Legacy Class', 'class');
@@ -369,8 +387,10 @@ test('career tree blocks terminal nodes and excessive depth while preserving see
   assert.deepEqual(received.categories, ['skill']);
   const levelSkill = response.body[0];
   assert.equal(levelSkill.parentId, levelJob.id);
+  const levelSkillAccess = response.headers.get('x-node-access');
+  const levelSkillHeaders = levelSkillAccess ? { 'X-Node-Access': levelSkillAccess } : {};
 
-  response = await call(`/nodes/${levelSkill._id}/generate`, { body: {} });
+  response = await call(`/nodes/${levelSkill._id}/generate`, { body: {}, headers: levelSkillHeaders });
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, []);
   assert.equal(childCalls, 1);

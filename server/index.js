@@ -7,6 +7,7 @@ dotenv.config();
 
 const { createApp } = require('./app');
 const { generationIndexReady } = require('./utils/generatedNodes');
+const { supportsTransactions } = require('./services/accountLifecycle');
 
 const PORT = process.env.PORT || 5000;
 // Local development stays on loopback; a deployed process can bind explicitly.
@@ -18,6 +19,9 @@ const startServer = async () => {
     const app = createApp();
     const production = process.env.NODE_ENV === 'production';
     await mongoose.connect(getDatabaseUri(), { serverSelectionTimeoutMS: 10000, autoIndex: !production, autoCreate: !production });
+    if (production && !(await supportsTransactions())) {
+      throw new ConfigurationError('MongoDB transactions are required in production for account lifecycle safety. Use a replica set or sharded cluster with transaction support.');
+    }
     app.locals.nodeGenerationReady = await generationIndexReady(production);
     if (!app.locals.nodeGenerationReady) console.warn('Node generation disabled: generated-node index is missing.');
     console.log('✅ MongoDB connected');

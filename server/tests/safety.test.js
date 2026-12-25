@@ -81,6 +81,7 @@ test('development entry forces development and startup never seeds or connects w
       './config/database': { getDatabaseUri: () => getDatabaseUri(fakeProcess.env) },
       './config/runtime': require('../config/runtime'),
       './utils/generatedNodes': { generationIndexReady: async () => true },
+      './services/accountLifecycle': { supportsTransactions: async () => true },
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), {
       process: fakeProcess,
@@ -113,6 +114,7 @@ test('production startup disables index auto-creation and warns when node genera
     './config/database': { getDatabaseUri: () => fakeProcess.env.MONGO_URI },
     './config/runtime': require('../config/runtime'),
     './utils/generatedNodes': { generationIndexReady: async production => { assert.equal(production, true); return false; } },
+    './services/accountLifecycle': { supportsTransactions: async () => true },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), {
     process: fakeProcess,

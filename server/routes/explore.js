@@ -2,6 +2,7 @@ const router = require('express').Router();
 const Node = require('../models/Node');
 const { escapeRegex } = require('../utils/searchQuery');
 const { ValidationError } = require('../utils/validation');
+const { PUBLIC_BROWSE_FILTER, toPublicNode } = require('../utils/generatedContent');
 
 const DEFAULT_LIMIT = 8;
 const MAX_LIMIT = 20;
@@ -93,8 +94,10 @@ async function interestResults(interest, page, limit) {
   const [result] = await Node.aggregate([
     {
       $match: {
-        origin: { $ne: 'search' },
-        $or: [{ label: combinedRegex }, { tags: combinedRegex }, { description: combinedRegex }],
+        $and: [
+          PUBLIC_BROWSE_FILTER,
+          { $or: [{ label: combinedRegex }, { tags: combinedRegex }, { description: combinedRegex }] },
+        ],
       },
     },
     {
@@ -131,13 +134,15 @@ async function interestResults(interest, page, limit) {
           {
             $project: {
               label: 1, description: 1, icon: 1, category: 1, tags: 1, parentId: 1, matchedTerms: 1,
+              origin: 1, contentPolicyVersion: 1, reviewStatus: 1, quarantined: 1, sensitiveTokenHashes: 1,
             },
           },
         ],
       },
     },
   ]);
-  return { total: result?.total?.[0]?.count ?? 0, rows: result?.items ?? [] };
+  const rows = (result?.items ?? []).map(toPublicNode).filter(Boolean);
+  return { total: result?.total?.[0]?.count ?? 0, rows };
 }
 
 // Stored starting points only. AI suggestions use the separate explicit search action.
@@ -161,20 +166,27 @@ router.get('/', async (req, res) => {
   if (interest !== undefined) {
     ({ total, rows } = await interestResults(interest, page, limit));
   } else {
-    const filter = { origin: { $ne: 'search' }, ...STARTING_CATEGORIES[categoryId].filter };
+    const filter = { ...PUBLIC_BROWSE_FILTER, ...STARTING_CATEGORIES[categoryId].filter };
     total = await Node.countDocuments(filter);
-    rows = await Node.find(filter)
+    const docs = await Node.find(filter)
       .sort({ label: 1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .select('label description icon category tags parentId')
+      .select('label description icon category tags parentId origin contentPolicyVersion reviewStatus quarantined sensitiveTokenHashes')
       .lean();
+    rows = docs.map(toPublicNode).filter(Boolean);
   }
   const parentIds = [...new Set(rows.map(row => row.parentId).filter(Boolean).map(String))];
   const parents = parentIds.length
-    ? await Node.find({ _id: { $in: parentIds } }).select('label category').lean()
+    ? await Node.find({ _id: { $in: parentIds } })
+      .select('label category description icon tags origin contentPolicyVersion reviewStatus quarantined sensitiveTokenHashes')
+      .lean()
     : [];
-  const parentById = new Map(parents.map(parent => [String(parent._id), parent]));
+  const parentById = new Map();
+  for (const parent of parents) {
+    const safe = toPublicNode(parent);
+    if (safe) parentById.set(String(safe._id), { _id: safe._id, label: safe.label, category: safe.category });
+  }
   const items = rows.map(row => ({
     ...row,
     parent: row.parentId ? parentById.get(String(row.parentId)) ?? null : null,

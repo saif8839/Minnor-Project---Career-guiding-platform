@@ -6,13 +6,34 @@ const { isObjectId, validateFields, ValidationError } = require('../utils/valida
 const { limitGeneration } = require('../middleware/rateLimits');
 const { optionalAuth } = require('../middleware/authMiddleware');
 const { reserveAiQuota } = require('../services/aiQuota');
+const { canAccessPendingGeneratedNode } = require('../utils/nodeAccess');
+const {
+  PUBLIC_READ_FILTER, toPublicNode, nodeForAI, collectNodePiiContext, sanitizeDiscoveryResult,
+} = require('../utils/generatedContent');
+const { uniqueTokens } = require('../utils/pii');
 
 const MAX_SELECTED_SKILLS = 8;
 const MAX_CANDIDATE_JOBS = 80;
 const MAX_STORED_MATCHES = 10;
 const MAX_AI_MATCHES = 5;
+// Internal policy/lineage metadata needed by `nodeForAI` and PII context
+// collection. These fields are never serialized by the skills endpoints; the
+// public text itself always comes from `toPublicNode`.
+const INTERNAL_METADATA_FIELDS = [
+  'contentPolicyVersion', 'sensitiveTokenHashes', 'sanitizedAt',
+  'quarantined', 'quarantinedAt', 'quarantineReason',
+];
 
-async function loadSelection(body) {
+function withInternalMetadata(raw, safe) {
+  if (!raw || !safe) return safe;
+  const copy = { ...safe };
+  for (const field of INTERNAL_METADATA_FIELDS) {
+    if (raw[field] !== undefined) copy[field] = raw[field];
+  }
+  return copy;
+}
+
+async function loadSelection(body, req) {
   validateFields(body ?? {}, ['skillIds']);
   const { skillIds } = body ?? {};
   if (!Array.isArray(skillIds) || skillIds.length < 1 || skillIds.length > MAX_SELECTED_SKILLS ||
@@ -23,22 +44,43 @@ async function loadSelection(body) {
   if (new Set(ids).size !== ids.length) {
     throw new ValidationError('Skill selection contains a repeated skill.', 'INVALID_SKILLS');
   }
-  const found = await Node.find({ _id: { $in: ids } }).select('label category parentId').lean();
+  const found = await Node.find({ _id: { $in: ids } })
+    .select('label category description parentId icon tags origin contentPolicyVersion reviewStatus quarantined sensitiveTokenHashes')
+    .lean();
   if (found.length !== ids.length) {
     throw new ValidationError('One or more selected skills were not found.', 'SKILL_NOT_FOUND');
   }
   if (found.some(node => node.category !== 'skill')) {
     throw new ValidationError('Only skill nodes can be selected.', 'INVALID_SKILLS');
   }
-  const byId = new Map(found.map(node => [String(node._id), node]));
+  const byId = new Map();
+  for (const node of found) {
+    const allowPending = canAccessPendingGeneratedNode(node._id, req);
+    const safe = toPublicNode(node, { allowPending });
+    if (safe) byId.set(String(safe._id), withInternalMetadata(node, safe));
+  }
+  if (ids.some(id => !byId.has(id))) {
+    throw new ValidationError('One or more selected skills were not found.', 'SKILL_NOT_FOUND');
+  }
   return ids.map(id => byId.get(id));
 }
 
 async function loadJobs() {
-  const jobs = await Node.find({ category: 'job' }).sort({ label: 1 })
-    .limit(MAX_CANDIDATE_JOBS).select('label description parentId').lean();
-  const children = await Node.find({ parentId: { $in: jobs.map(job => job._id) }, category: 'skill' })
-    .sort({ label: 1 }).select('label parentId').lean();
+  const jobFields = 'label description parentId icon tags origin contentPolicyVersion reviewStatus quarantined sensitiveTokenHashes';
+  const childFields = 'label category parentId icon tags origin contentPolicyVersion reviewStatus quarantined sensitiveTokenHashes';
+  const rawJobs = await Node.find({ ...PUBLIC_READ_FILTER, category: 'job' }).sort({ label: 1 })
+    .limit(MAX_CANDIDATE_JOBS).select(jobFields).lean();
+  const jobs = rawJobs
+    .map(node => withInternalMetadata(node, toPublicNode(node)))
+    .filter(Boolean);
+  const rawChildren = await Node.find({
+    ...PUBLIC_READ_FILTER,
+    parentId: { $in: jobs.map(job => job._id) },
+    category: 'skill',
+  }).sort({ label: 1 }).select(childFields).lean();
+  const children = rawChildren
+    .map(node => withInternalMetadata(node, toPublicNode(node)))
+    .filter(Boolean);
   const byParent = new Map();
   for (const child of children) {
     const key = String(child.parentId);
@@ -46,6 +88,31 @@ async function loadJobs() {
     byParent.get(key).push(child);
   }
   return jobs.map(job => ({ ...job, skills: byParent.get(String(job._id)) ?? [] }));
+}
+
+// Provider copies of selected skills and candidate jobs are sanitized even
+// when an older unmarked legacy record is being browsed as-is.
+function providerSelection(selected, jobs) {
+  return {
+    selected: selected.map(nodeForAI).filter(Boolean),
+    jobs: jobs.map(job => {
+      const safe = nodeForAI(job) ?? {};
+      return { ...safe, skills: (job.skills ?? []).map(skill => nodeForAI(skill)).filter(Boolean) };
+    }),
+  };
+}
+
+function selectionPiiContext(selected, jobs) {
+  const tokens = [];
+  const fingerprints = new Set();
+  const all = [...selected];
+  for (const job of jobs) all.push(job, ...(job.skills ?? []));
+  for (const node of all) {
+    const context = collectNodePiiContext(node);
+    tokens.push(...context.tokens);
+    for (const fingerprint of context.fingerprints) fingerprints.add(fingerprint);
+  }
+  return { tokens: uniqueTokens(tokens), fingerprints };
 }
 
 const brief = node => ({ _id: node._id, label: node.label });
@@ -142,7 +209,7 @@ function matchJobs(jobs, selected, allowedIds, rankById) {
 // Stored-only matching. Every relationship here comes from parentId links or
 // an equal normalized label, never from model output.
 router.post('/matches', async (req, res) => {
-  const selected = await loadSelection(req.body);
+  const selected = await loadSelection(req.body, req);
   const jobs = await loadJobs();
   const matches = matchJobs(jobs, selected).slice(0, MAX_STORED_MATCHES);
   const exactIds = new Set(matches.flatMap(match => match.exactMatchingSkills.map(skill => String(skill._id))));
@@ -157,12 +224,19 @@ router.post('/matches', async (req, res) => {
 // Explicit AI discovery. The model may rank stored jobs and propose new titles,
 // but only stored job IDs and selected-skill labels are trusted afterwards.
 router.post('/discover', optionalAuth, limitGeneration, async (req, res) => {
-  const selected = await loadSelection(req.body);
+  const selected = await loadSelection(req.body, req);
   const jobs = await loadJobs();
   const key = `skill-discovery:${selected.map(skill => String(skill._id)).sort().join(',')}`;
-  const result = await req.app.locals.generate(key, async () =>
-    validateSkillDiscovery(await generateSkillCareers(selected, jobs), selected, jobs),
-  () => reserveAiQuota(req));
+  const result = await req.app.locals.generate(key, async () => {
+    const providerCopy = providerSelection(selected, jobs);
+    const validated = validateSkillDiscovery(
+      await generateSkillCareers(providerCopy.selected, providerCopy.jobs),
+      selected,
+      jobs,
+    );
+    const sanitized = sanitizeDiscoveryResult(validated, selectionPiiContext(selected, jobs));
+    return sanitized.result;
+  }, () => reserveAiQuota(req));
   const allowed = new Set(result.storedMatches.map(match => match.jobId));
   const reasonsById = new Map(result.storedMatches.map(match => [match.jobId, match.reasons]));
   const rankById = new Map(result.storedMatches.map((match, index) => [match.jobId, index]));
