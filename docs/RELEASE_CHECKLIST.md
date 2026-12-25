@@ -153,3 +153,17 @@ Legal/consent owner: ____________________  Date: __________
 
 - [ ] **All remaining sections 3 and operational gates approved and complete.**
 - [x] **Current decision: NO-GO.** B1-B5 remediated in working tree with passing tests/probes/browser smoke, but legal/privacy/consent and production-operations gates remain open.
+
+
+## Phase 5E operational addendum (2026-12-25)
+
+- Health/readiness: `GET /api/health` (liveness), `GET /api/ready` (DB/index/tx readiness; 503 when not ready). Use /health for liveness and /ready for readiness.
+- Graceful shutdown: SIGTERM/SIGINT drain with bounded timeout (`SHUTDOWN_TIMEOUT_MS`, default 10000ms), Mongo disconnect.
+- Logging: structured JSON request logs (requestId/method/sanitized path/status/duration) + sanitized 5xx/startup/shutdown events. No secrets/PII/prompts/report bodies.
+- DB init (required before prod): `npm run db:init --prefix server -- --dry-run` then `--apply`.
+- Prod-safe bootstrap (career nodes only, no users/mentors): `npm run db:bootstrap --prefix server -- --dry-run --database-name <name>` then `--confirm --database-name <name>`.
+- Retention: `purge-expired` and `reconcile-account-deletions` support dry-run; schedule externally only after validation. No real schedules activated.
+- Runtime: Node `>=22.12.0` (`.nvmrc 22`). Keep `NODE_ENV=production`, explicit `MONGO_URI` DB name, strong `JWT_SECRET`, exact `CLIENT_URL`, `HOST=127.0.0.1` behind local reverse proxy, verified `TRUSTED_PROXY_IPS`.
+- Deployment templates: `deploy/Caddyfile.example`, `deploy/nginx.conf.example`, `deploy/careerpath-api.service.example`.
+- Backup/restore: documented procedure required; no mongodump/mongorestore drill executed in this environment (tools unavailable).
+- Remaining blockers: age assurance/parental consent/legal review, provider-side retention/DPAs, multi-instance shared limiter/cache, backup drill on real tooling.

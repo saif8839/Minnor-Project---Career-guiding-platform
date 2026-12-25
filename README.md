@@ -100,10 +100,20 @@ Open your web browser and go to:
 
 ---
 
+## Operational endpoints / commands
+
+- `GET /api/health` - process liveness (no DB).
+- `GET /api/ready` - readiness (DB connectivity, required indexes, transaction readiness in production); returns 503 when not ready.
+- `npm run db:init --prefix server -- --dry-run|--apply` - explicit index/transaction verification/creation (idempotent, no drops).
+- `npm run db:bootstrap --prefix server -- --dry-run|--confirm --database-name <name>` - production-safe career-node bootstrap (no users/mentor accounts).
+- `npm run purge-expired --prefix server -- --dry-run` - expired guest report cleanup.
+- `npm run reconcile-account-deletions --prefix server -- --dry-run` - orphaned-account-summary reconciliation.
+
 ## Folder Structure
 * `/client` - The Vite + React frontend code.
 * `/server` - The Express.js backend API and database schemas.
-* `/server/seed.js` - Contains the comprehensive database structure and data logic.
+* `/server/seed.js` - Development-only additive seed (refuses production).
+* `/deploy` - Example Caddy/nginx/systemd deployment templates (no live infra).
 
 ## Environment Variables (.env)
 Server variables are documented in `server/.env.example`:

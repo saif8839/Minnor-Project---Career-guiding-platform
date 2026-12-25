@@ -1,0 +1,40 @@
+# Example single-server, same-origin deployment (CareerPath).
+# Replace example.com. Set server TRUSTED_PROXY_IPS to the reverse proxy IP (e.g. 127.0.0.1) when proxying and review before use. Do not commit real secrets/domains.
+
+example.com {
+	encode zstd gzip
+
+	# Static frontend (Vite build output)
+	root * /var/www/careerpath/client/dist
+	file_server
+
+	# API reverse proxy (Express bound to localhost)
+	handle /api/* {
+		reverse_proxy 127.0.0.1:5000 {
+			# Hindi translation / AI report generation can take up to the server AI deadline.
+			transport http {
+				read_timeout 90s
+				write_timeout 90s
+				dial_timeout 10s
+			}
+		}
+	}
+
+	# SPA fallback for client-side routes
+	@spa not file {path}
+	rewrite @spa /index.html
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Static assets can be cached aggressively; index.html should revalidate.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@index path /index.html
+	header @index Cache-Control "no-cache"
+}

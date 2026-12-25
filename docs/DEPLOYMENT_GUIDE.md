@@ -382,3 +382,17 @@ Planning ranges (USD/month excluding AI variable usage/taxes): Option 1 same-ori
 - Gemini live generation previously failed with a 403 free-tier/billing restriction; Groq live was verified earlier but free limits can change. The Phase 5D E2E smoke stubbed AI. Validate the selected provider in staging before release.
 - The privacy notice and legal/consent flows require owner/legal approval; deployment does not resolve them.
 - This guide is not legal, security or compliance certification. Follow the release checklist and obtain explicit owner approval before production use.
+
+
+## Phase 5E operational addendum (2026-12-25)
+
+- Health/readiness: `GET /api/health` (liveness), `GET /api/ready` (DB/index/tx readiness; 503 when not ready). Use /health for liveness and /ready for readiness.
+- Graceful shutdown: SIGTERM/SIGINT drain with bounded timeout (`SHUTDOWN_TIMEOUT_MS`, default 10000ms), Mongo disconnect.
+- Logging: structured JSON request logs (requestId/method/sanitized path/status/duration) + sanitized 5xx/startup/shutdown events. No secrets/PII/prompts/report bodies.
+- DB init (required before prod): `npm run db:init --prefix server -- --dry-run` then `--apply`.
+- Prod-safe bootstrap (career nodes only, no users/mentors): `npm run db:bootstrap --prefix server -- --dry-run --database-name <name>` then `--confirm --database-name <name>`.
+- Retention: `purge-expired` and `reconcile-account-deletions` support dry-run; schedule externally only after validation. No real schedules activated.
+- Runtime: Node `>=22.12.0` (`.nvmrc 22`). Keep `NODE_ENV=production`, explicit `MONGO_URI` DB name, strong `JWT_SECRET`, exact `CLIENT_URL`, `HOST=127.0.0.1` behind local reverse proxy, verified `TRUSTED_PROXY_IPS`.
+- Deployment templates: `deploy/Caddyfile.example`, `deploy/nginx.conf.example`, `deploy/careerpath-api.service.example`.
+- Backup/restore: documented procedure required; no mongodump/mongorestore drill executed in this environment (tools unavailable).
+- Remaining blockers: age assurance/parental consent/legal review, provider-side retention/DPAs, multi-instance shared limiter/cache, backup drill on real tooling.

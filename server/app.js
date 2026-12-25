@@ -1,4 +1,5 @@
 const express = require('express');
+const { randomUUID } = require('node:crypto');
 const { isIP } = require('node:net');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -7,9 +8,51 @@ const { ValidationError } = require('./utils/validation');
 const { createGenerationCache } = require('./utils/generationCache');
 const { AIRequestError } = require('./utils/aiRequest');
 const { quotaConfig } = require('./services/aiQuota');
+const { checkReadiness } = require('./services/readiness');
+
+function sanitizeRoutePath(req) {
+  // Never log raw query strings (can contain search PII) or request bodies.
+  // Redact dynamic path segments (ObjectIds, UUIDs, numeric IDs, tokens) to avoid
+  // leaking identifiers/capability-like values into logs.
+  const raw = (req.baseUrl || '') + (req.route?.path || req.path || '/');
+  const path = typeof raw === 'string' ? raw : '/';
+  const redacted = path
+    .split('/')
+    .map((seg) => {
+      if (!seg) return seg;
+      if (/^[a-f0-9]{24}$/i.test(seg)) return ':id'; // ObjectId
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seg)) return ':uuid';
+      if (/^d+$/.test(seg)) return ':n';
+      if (seg.length > 32) return ':token';
+      return /^[a-zA-Z0-9._-]+$/.test(seg) ? seg : ':seg';
+    })
+    .join('/');
+  return redacted.slice(0, 120) || '/';
+}
+
+function requestLogger(req, res, next) {
+  const started = process.hrtime.bigint();
+  req.requestId = req.get('x-request-id') || randomUUID();
+  res.set('X-Request-Id', req.requestId);
+  res.on('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+    const entry = {
+      event: 'http_request',
+      requestId: req.requestId,
+      method: req.method,
+      route: sanitizeRoutePath(req),
+      status: res.statusCode,
+      durationMs: Math.round(durationMs * 100) / 100,
+    };
+    console.log(JSON.stringify(entry));
+  });
+  next();
+}
 
 function createApp(env = process.env) {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(requestLogger);
   if (env.TRUSTED_PROXY_IPS) {
     const ips = env.TRUSTED_PROXY_IPS.split(',').map(ip => ip.trim());
     if (!ips.every(ip => isIP(ip))) throw new Error('Expected explicit IP addresses in TRUSTED_PROXY_IPS.');
@@ -40,6 +83,19 @@ function createApp(env = process.env) {
     exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'X-Can-Generate', 'X-Node-Access'],
   }));
   app.locals.allowedOrigins = [...origins];
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ ok: true, status: 'ok' });
+  });
+  app.get('/api/ready', async (_req, res) => {
+    try {
+      const production = env.NODE_ENV === 'production';
+      const readiness = await checkReadiness({ production });
+      if (readiness.ok) return res.status(200).json({ ok: true, status: 'ready' });
+      return res.status(503).json({ ok: false, status: 'not_ready' });
+    } catch {
+      return res.status(503).json({ ok: false, status: 'not_ready' });
+    }
+  });
   app.use('/api', createLimit('API', env.API_RATE_LIMIT, 180, 1));
   app.use('/api/auth', createLimit('authentication', env.AUTH_RATE_LIMIT, 40, 15));
   app.locals.aiLimiter = createLimit('AI', env.AI_RATE_LIMIT, 10, 1);
@@ -90,6 +146,16 @@ function createApp(env = process.env) {
     };
     const status = Object.hasOwn(errors, err.status) ? err.status : 500;
     const [error, code] = errors[status] || ['Internal server error.', 'INTERNAL_ERROR'];
+    if (status >= 500) {
+      console.error(JSON.stringify({
+        event: 'server_error',
+        requestId: req.requestId || null,
+        method: req.method,
+        route: sanitizeRoutePath(req),
+        status,
+        code,
+      }));
+    }
     res.status(status).json({ error, code });
   });
   return app;

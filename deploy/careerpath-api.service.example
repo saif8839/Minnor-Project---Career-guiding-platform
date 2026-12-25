@@ -1,0 +1,23 @@
+[Unit]
+Description=CareerPath API
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/www/careerpath/server
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=5
+User=careerpath
+Group=careerpath
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=5000
+# Set secrets via EnvironmentFile or systemd credentials (not committed).
+# EnvironmentFile=/etc/careerpath/careerpath.env
+# Set TRUSTED_PROXY_IPS=127.0.0.1 when behind local reverse proxy.
+TimeoutStopSec=20
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

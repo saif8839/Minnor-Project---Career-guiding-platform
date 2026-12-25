@@ -11,7 +11,11 @@
     "purge-expired": "node scripts/purge-expired.js",
     "audit-generated-nodes": "node scripts/audit-generated-nodes.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
-    "reconcile-account-deletions": "node scripts/reconcile-account-deletions.js"
+    "reconcile-account-deletions": "node scripts/reconcile-account-deletions.js",
+    "db:init": "node scripts/init-db.js",
+    "db:bootstrap": "node scripts/bootstrap-career-data.js",
+    "db:purge-expired": "node scripts/purge-expired.js",
+    "db:reconcile-deletions": "node scripts/reconcile-account-deletions.js"
   },
   "keywords": [],
   "author": "",
@@ -32,5 +36,8 @@
     "fs-extra": "^11.3.4",
     "mongodb-memory-server": "^11.1.0",
     "nodemon": "^3.1.14"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
