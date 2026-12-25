@@ -49,10 +49,12 @@ export default function Account() {
   if (!initialized) {
     return (
       <div className="career-workspace">
-        <div className="workspace-shell max-w-3xl">
-          <Card className="p-8" role="status">
-            <p className="text-body-sm text-text-secondary">Restoring your session...</p>
-          </Card>
+        <div className="workspace-shell">
+          <div className="mx-auto max-w-3xl">
+            <Card className="p-8" role="status">
+              <p className="text-body-sm text-text-secondary">Restoring your session...</p>
+            </Card>
+          </div>
         </div>
       </div>
     );
@@ -61,7 +63,7 @@ export default function Account() {
   if (!isAuthenticated) {
     return (
       <div className="career-workspace">
-        <div className="workspace-shell max-w-3xl">
+        <div className="workspace-shell">
           <Link className="workspace-back" to="/">
             <ArrowLeft size={15} aria-hidden="true" /> Back to home
           </Link>
@@ -70,15 +72,17 @@ export default function Account() {
             <h1>Account &amp; data</h1>
             <p>Sign in to review your account, delete reports or delete your account.</p>
           </header>
-          <Card className="p-8 text-center">
-            <p className="text-body-sm text-text-secondary">
-              Account deletion requires a signed-in session so we can confirm your password.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link to="/login" className={buttonClasses({ variant: 'primary', size: 'md' })}>Sign in</Link>
-              <Link to="/privacy" className={buttonClasses({ variant: 'secondary', size: 'md' })}>Privacy notice</Link>
-            </div>
-          </Card>
+          <div className="mx-auto max-w-3xl">
+            <Card className="p-8 text-center">
+              <p className="text-body-sm text-text-secondary">
+                Account deletion requires a signed-in session so we can confirm your password.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <Link to="/login" className={buttonClasses({ variant: 'primary', size: 'md' })}>Sign in</Link>
+                <Link to="/privacy" className={buttonClasses({ variant: 'secondary', size: 'md' })}>Privacy notice</Link>
+              </div>
+            </Card>
+          </div>
         </div>
       </div>
     );
@@ -86,7 +90,7 @@ export default function Account() {
 
   return (
     <div className="career-workspace">
-      <div className="workspace-shell max-w-3xl">
+      <div className="workspace-shell">
         <Link className="workspace-back" to="/">
           <ArrowLeft size={15} aria-hidden="true" /> Back to home
         </Link>
@@ -96,6 +100,8 @@ export default function Account() {
           <h1>Account &amp; data</h1>
           <p>Review what is linked to your account and permanently delete your data.</p>
         </header>
+
+        <div className="mx-auto max-w-3xl">
 
         <Card className="mb-6 p-6 sm:p-8" aria-labelledby="account-profile-title">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -193,6 +199,7 @@ export default function Account() {
             </Button>
           </form>
         </Card>
+        </div>
       </div>
     </div>
   );
