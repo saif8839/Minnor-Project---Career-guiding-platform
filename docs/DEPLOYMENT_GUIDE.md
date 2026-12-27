@@ -6,6 +6,10 @@
 - **Status:** reference runbook, **not yet approved for production execution**. See `docs/PHASE_5D_PRODUCTION_READINESS.md` and `docs/RELEASE_CHECKLIST.md`. The current release decision is **NO-GO**; complete the blocking privacy, legal, functional and operations items first.
 - **Scope:** documentation and verified hosting facts only. No accounts were created, no purchases made, no deployments performed, and no production credentials or data were accessed.
 
+## Controlled staging (Phase 5F, 2026-12-27)
+
+Use the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md#deployment-record--2026-12-27) for the INR 0 staging runbook, current evidence and rollback. Production remains on `main`. The staging targets are a protected Vercel branch preview, a separate Render Free backend and Atlas M0 `careerpath_staging`. The existing production URLs are not staging substitutes. Confirm access control on the direct API and protection on the preview before publishing; hosted verification is pending.
+
 ## 1. Recommended architecture
 
 ### 1.1 Preferred low-cost option: same-origin reverse proxy on one host

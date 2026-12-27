@@ -96,6 +96,13 @@ function createApp(env = process.env) {
       return res.status(503).json({ ok: false, status: 'not_ready' });
     }
   });
+  // Private/authenticated API responses must never be stored by shared caches.
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store, private');
+    res.set('Pragma', 'no-cache');
+    res.set('Vary', 'Authorization, Cookie, X-Report-Token, X-Node-Access, Origin');
+    next();
+  });
   app.use('/api', createLimit('API', env.API_RATE_LIMIT, 180, 1));
   app.use('/api/auth', createLimit('authentication', env.AUTH_RATE_LIMIT, 40, 15));
   app.locals.aiLimiter = createLimit('AI', env.AI_RATE_LIMIT, 10, 1);

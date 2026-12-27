@@ -7,6 +7,14 @@
 - **Current release decision:** **NO-GO** (B1-B5 remediated in working tree; legal/privacy/consent and production-ops gates remain open)
 - **How to use:** every unchecked item below is an open gate until an owner completes it with evidence. Checked items are verified for the working-tree remediation only; re-verify after merge/release artifact build. Do not deploy, announce, or start Phase 6 from this baseline without explicit approval.
 
+## Phase 5F controlled staging gate (2026-12-27)
+
+- [x] Local baseline `ba9e4d4`, `pathfinder-v2`; GitHub push permission verified. Server 126/126, client 105/105, client lint/build and diff check passed.
+- [ ] Before push: verify Hobby Preview protection, branch-scoped environment, isolated Render Free capacity and approved direct-backend protection.
+- [ ] Verify restricted Atlas `careerpath_staging`, transactions, indexes, seeded relationships and an isolated restore drill.
+- [ ] Record pushed SHA and actual staging URLs. Verify health and authorized readiness return 200; verify anonymous access is denied to preview and private API paths.
+- [ ] Complete hosted browser/HTTP smoke and record evidence in the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md). **Staging not ready; production release decision unchanged.**
+
 ## 1. Release decision and sign-off
 
 - [ ] **GO decision recorded** by the accountable product/engineering/legal owner (name, date, release commit).
