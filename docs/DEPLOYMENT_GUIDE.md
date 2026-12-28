@@ -9,7 +9,7 @@
 ## Controlled staging (Phase 5F, verified 2026-12-28)
 
 Use the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md) for the ₹0 staging runbook, secret provisioning, hosted evidence and rollback. Production remains on `main` and its deployments were not changed. The verified staging stack is:
-- **Protected frontend:** https://minnor-project-career-guiding-pla-git-a9aef6-saif8839s-projects.vercel.app (Vercel Authentication; authorized account required).
+- **Protected frontend:** https://careerpath-v2.vercel.app (Vercel Authentication; authorized account required). This short alias is the configured app origin (`CLIENT_URL`); use it rather than the longer auto-generated branch alias.
 - **API:** isolated Render Free service behind the preview proxy, with `STAGING_PROXY_SECRET` only in the Vercel function and Render; public only `GET /api/health`.
 - **Database:** separate Atlas M0 `careerpath_staging`, career fixtures only, transaction/index checks passed and restore drill passed into `careerpath_staging_restore_5f`.
 

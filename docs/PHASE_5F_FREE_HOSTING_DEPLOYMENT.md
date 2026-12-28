@@ -26,16 +26,32 @@ gate identifiers. Local Node was v25.6.0; hosted runtime evidence below covers R
 
 **Provider and database evidence:**
 
-- Official CLIs authenticated to all three providers. The Vercel project reports Hobby, `client`, Vite, Node 24.x, production `main`, Standard Authentication protection and no configured bypass entries returned. Both the deployment URL and stable branch alias return `302` to `vercel.com/sso-api` anonymously for `/`, `/tree`, `/api/ready` and `/api/health`; Vercel sign-in is required.
+- Official CLIs authenticated to all three providers. The Vercel project reports Hobby, `client`, Vite, Node 24.x, production `main`, Standard Authentication protection and no configured bypass entries returned. The deployment URL, stable branch alias and shortened `careerpath-v2.vercel.app` alias return `302` to `vercel.com/sso-api` anonymously for `/`, `/tree`, `/api/ready` and `/api/health`; Vercel sign-in is required.
 - Render Billing showed 8.15/750 Free instance-hours, 24 MB/5 GB included bandwidth and 0/500 included pipeline minutes used, with no payment method. These figures are a point-in-time workspace check.
 - The separate `careerpath-v2-staging` Render service is Free, Virginia, root `server`, branch `pathfinder-v2`, auto-deploy off. Origin: `https://careerpath-v2-staging.onrender.com`. Vercel confirms four staging branch Preview settings, including a sensitive proxy credential. Atlas has two Render egress entries, one expiring operator entry and no `0.0.0.0/0`. The first Render start failed closed while secrets were being configured. Sanitized staging logs show Node 22.x startup, `db_connected` and `server_started`; inspected logs contained no credential-pattern markers.
 - The Atlas index dry run reported 11 missing indexes; apply created all 11. Repeat verification reported zero missing and transaction support. The bootstrap initially stopped partway; the idempotent retry reused one fixture and created the other 59. A database read confirmed **60 nodes, four roots, 56 children, zero dangling parent references**, and zero users, sessions, reports or mentors. No production records were copied. The operator used the Atlas-provided TLS replica-set seed list because local Node SRV resolution failed.
 - Backup/restore **passed** using checksum-verified MongoDB Database Tools 100.20.1. An in-memory gzip archive was restored into the previously empty `careerpath_staging_restore_5f` database with separate expiring, database-scoped credentials. Source and restore matched on node IDs and parent links, all 16 index definitions (including collection `_id` indexes), and zero users, sessions, reports and mentors. A repeat bootstrap created no additional nodes.
 
 **Working staging frontend (protected):**
-https://minnor-project-career-guiding-pla-git-a9aef6-saif8839s-projects.vercel.app
+https://careerpath-v2.vercel.app
+Branch alias: https://minnor-project-career-guiding-pla-git-a9aef6-saif8839s-projects.vercel.app
 Deployment URL: https://minnor-project-career-guiding-platform-hdi3ff0fm.vercel.app
-Both require an authorized Vercel account sign-in. The backend origin is not a browser entry point.
+Use `https://careerpath-v2.vercel.app`; it is the configured app origin. All preview hostnames require
+an authorized Vercel account sign-in. The backend origin is not a browser entry point. The longer
+branch alias and deployment URL still serve the protected preview, but state-changing requests are
+checked against the short alias origin.
+
+**Follow-up after demo feedback (2026-12-28):** the user-facing staging origin was shortened to the
+protected `careerpath-v2.vercel.app` alias, which points to the same deployment
+(`dpl_HY1LhyaXWUfvnXKcvt8L4zdEP2pc`, runtime code `695f277`). Render `CLIENT_URL` was updated to the
+exact new origin and the staging AI quotas were raised from user 5 / guest 2 / global 20 to user
+**25** / guest **15** / global **40** (24-hour window) after the screenshot "AI limit reached" was
+traced to the exhausted guest counter (2/2) on the shared proxy IP. The stale ephemeral `aiusages`
+counters in `careerpath_staging` were cleared (synthetic staging data only), the isolated Render
+service was redeployed at pinned `82c943a` (documentation-only descendant of `695f277`), the
+non-AI hosted smoke passed on the new origin, and one live guest node generation returned 200 with
+4 generated children. Anonymous `/`, `/tree`, `/api/ready` and `/api/health` on the new alias return
+`302` to `vercel.com/sso-api`. Vercel Authentication and the Render gate are unchanged.
 
 The supplied `minnor-project-career-guiding-platform.onrender.com` and
 `minnor-project-career-guiding-platf.vercel.app` are existing deployments, **not staging test targets**.
@@ -77,7 +93,7 @@ redeploying the protected preview and staging backend before restoring demo acce
    npm run db:bootstrap --prefix server -- --confirm --database-name careerpath_staging
    ```
    A fresh DB can report missing indexes on the first dry run. Stop on a target mismatch, transaction failure or duplicate conflicts. Verify final index readiness, 60 fixture nodes (4 roots, 56 children on a fresh DB), every parent reference, and no seeded users, reports or mentors.
-4. Before serving traffic, configure Render with `NODE_ENV=production`, `HOST=0.0.0.0`, staged `MONGO_URI`, new `JWT_SECRET`, exact HTTPS `CLIENT_URL`, `AI_PROVIDER=groq`, server-only `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `ENABLE_MENTORSHIP=false`. Quotas: user **5**, guest **2**, global **20**, window **24 hours**; guest report TTL **7 days**. Keep Secure cookies and rate limiting; leave `TRUSTED_PROXY_IPS` unset. No keep-alive.
+4. Before serving traffic, configure Render with `NODE_ENV=production`, `HOST=0.0.0.0`, staged `MONGO_URI`, new `JWT_SECRET`, exact HTTPS `CLIENT_URL`, `AI_PROVIDER=groq`, server-only `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `ENABLE_MENTORSHIP=false`. Quotas: user **25**, guest **15**, global **40**, window **24 hours**; guest report TTL **7 days**. Keep Secure cookies and rate limiting; leave `TRUSTED_PROXY_IPS` unset. No keep-alive.
 5. Verify anonymous access is denied at the preview branch alias and deployment URL (including `/api/*`). Manually deploy the tested commit to the isolated Render service only. Require public health 200, direct readiness 403 without a credential, and authorized readiness 200 before frontend smoke testing. Manually wake the API before the demo: the client timeout is 40 seconds.
 
 **Hosted application results (deployed runtime `695f277`):**
@@ -303,9 +319,9 @@ Verified against server code (`server/config/runtime.js`, `server/config/databas
 - `API_RATE_LIMIT=60` (conservative demo value; tune as needed)
 - `AUTH_RATE_LIMIT=20`
 - `AI_RATE_LIMIT=3`
-- `AI_QUOTA_USER_LIMIT=5`
-- `AI_QUOTA_GUEST_LIMIT=2`
-- `AI_QUOTA_GLOBAL_LIMIT=20`
+- `AI_QUOTA_USER_LIMIT=25`
+- `AI_QUOTA_GUEST_LIMIT=15`
+- `AI_QUOTA_GLOBAL_LIMIT=40`
 - `AI_QUOTA_WINDOW_HOURS=24`
 - `GUEST_REPORT_TTL_DAYS=7` (conservative staging/demo)
 - `SHUTDOWN_TIMEOUT_MS=10000`
