@@ -2,15 +2,22 @@
 
 - **Project:** PathFinder 2.0 (CareerPath UI)
 - **Baseline reviewed:** `pathfinder-v2` at `2efa016f912b7672e0fa69d8f795a07196af3e98`
-- **Document date:** 2026-12-25
-- **Status:** reference runbook, **not yet approved for production execution**. See `docs/PHASE_5D_PRODUCTION_READINESS.md` and `docs/RELEASE_CHECKLIST.md`. The current release decision is **NO-GO**; complete the blocking privacy, legal, functional and operations items first.
-- **Scope:** documentation and verified hosting facts only. No accounts were created, no purchases made, no deployments performed, and no production credentials or data were accessed.
+- **Document date:** 2026-12-25 (Phase 5F staging addendum 2026-12-28)
+- **Status:** reference runbook, **not yet approved for production execution**. See `docs/PHASE_5D_PRODUCTION_READINESS.md` and `docs/RELEASE_CHECKLIST.md`. The production release decision remains **NO-GO**; complete the blocking privacy, legal, functional and operations items first. Only the separate Phase 5F staging environment is ready for a controlled, protected demo.
+- **Scope:** production documentation and verified hosting facts; Phase 5F staging was deployed and tested on 2026-12-28 without changing production.
 
-## Controlled staging (Phase 5F, 2026-12-27)
+## Controlled staging (Phase 5F, verified 2026-12-28)
 
-Use the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md) for the INR 0 staging runbook, secret provisioning and rollback. Production remains on `main`. The staging targets are a protected Vercel branch preview, a separate Render Free backend and Atlas M0 `careerpath_staging`. Set `STAGING_PROXY_SECRET` only in both staging runtime environments and `STAGING_BACKEND_ORIGIN` only in the branch preview. Confirm access control on the direct API and protection on the preview before publishing; hosted verification is pending.
+Use the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md) for the ₹0 staging runbook, secret provisioning, hosted evidence and rollback. Production remains on `main` and its deployments were not changed. The verified staging stack is:
+- **Protected frontend:** https://minnor-project-career-guiding-pla-git-a9aef6-saif8839s-projects.vercel.app (Vercel Authentication; authorized account required).
+- **API:** isolated Render Free service behind the preview proxy, with `STAGING_PROXY_SECRET` only in the Vercel function and Render; public only `GET /api/health`.
+- **Database:** separate Atlas M0 `careerpath_staging`, career fixtures only, transaction/index checks passed and restore drill passed into `careerpath_staging_restore_5f`.
+
+Keep `auto-deploy` off and wake the API manually before a demo; Free instances sleep and cold starts can exceed the client's 40-second timeout. Do not add paid services, automated keep-alives, production data, real user data or merge this preview into `main`.
 
 ## 1. Recommended architecture
+
+The Phase 5F Atlas staging and restore drill used a separate M0 project, database-scoped users and a temporary operator IP. The checked-in bootstrap is idempotent: if interrupted, re-run the guarded dry run and confirm command against `careerpath_staging`. The completed fixture set contains 60 nodes with four roots. Restore into a separate database and compare the parent links and index specifications; never restore over the source database.
 
 ### 1.1 Preferred low-cost option: same-origin reverse proxy on one host
 

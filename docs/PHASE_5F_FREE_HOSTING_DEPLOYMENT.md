@@ -2,34 +2,58 @@
 
 ## Deployment record — 2026-12-28
 
-**Verdict: blocked before push.** No working staging URL or hosted test result yet.
-`pathfinder-v2` started at `ba9e4d4`; local preparation commit `ae0e505`. GitHub authenticated with repository push permission;
-the only remote branch returned by the check for `main` and `pathfinder-v2` was `main`.
-Local regression: **128 server + 108 client = 236 passed**, zero failures or skips, including the 231-test baseline and five gate tests. A loopback proxy-to-Express smoke returned public health 200, unauthorized direct readiness 403, and the app's expected mentorship-disabled 404 through the authorized proxy. A production Vite build with an ephemeral canary credential contained neither the credential nor the server-only gate identifiers.
-Client lint, build (`VITE_API_URL=/api`, `VITE_ENABLE_MENTORSHIP=false`) and `git diff --check` passed.
-Local Node was v25.6.0; these results do not verify either hosted runtime.
+**Verdict: Phase 5F complete — controlled, protected staging is ready at ₹0/month; production remains NO-GO.**
+`pathfinder-v2` started at `ba9e4d4`; preparation commit `ae0e505`, staging gate `d38ded7`,
+manual-only branch deployment `d0e5332`, routing fix `695f277`.
+Vercel rejects branch-specific environment settings before the Git branch exists. The project-root
+`client/vercel.json` disables automatic Git deployments for `pathfinder-v2` only.
+The deployed runtime commit on both hosts is `695f277e24baa030ada86f278584ebc31a183994`. The initial
+branch ref was published at `d0e53320ff43b37fd6d83eca0f6bcca23824d96c`: the HTTPS push timed out, so
+the existing Git objects were transferred through GitHub's Git Data API with every original tree and
+commit SHA verified before creating the ref; `git push -u origin pathfinder-v2` then confirmed an
+exact match. Subsequent commits were pushed normally, with no merge or force-push.
+Local regression after the routing fix: **128 server + 108 client = 236 passed**, zero failures or
+skips, including the 231-test baseline and five gate tests. Client lint, production build
+(`VITE_API_URL=/api`, `VITE_ENABLE_MENTORSHIP=false`) and `git diff --check` passed. A production
+Vite build with an ephemeral canary credential contained neither the credential nor the server-only
+gate identifiers. Local Node was v25.6.0; hosted runtime evidence below covers Render Node 22.x.
 
-| Target | Existing settings (owner-confirmed) | Staging decision / outstanding verification |
+| Target | Existing settings (owner-confirmed) | Staging decision / verified result |
 | --- | --- | --- |
-| Vercel | Hobby, production `main`, `client`, Vite, `dist`, Node 24.x, existing `VITE_API_URL` | Same project, protected `pathfinder-v2` Preview; verify Vercel Authentication covers branch alias and deployment URLs with no public exceptions. Scope both Vite settings to this Preview branch. Keep production settings intact. |
-| Render | Free, `main`, `server`, `npm install`, `npm start`, auto-deploy off | Prefer a separate Free web service within the workspace's shared allowance. Node 22.x (>=22.12), `server`, `npm ci --omit=dev`, `npm start`, health `/api/health`, branch `pathfinder-v2`, auto-deploy off. Verify capacity and first-deploy protection before provisioning. |
-| Atlas | No authenticated staging target verified | M0, explicit `careerpath_staging`, DB user with `readWrite` on this DB only. Allow only staging service outbound ranges and temporary operator IP; verify roles and restrictions before connecting. |
+| Vercel | Hobby, production `main`, `client`, Vite, `dist`, Node 24.x, existing `VITE_API_URL` | Same project, manual protected `pathfinder-v2` Preview. Four branch-scoped Preview settings (`VITE_API_URL=/api`, `VITE_ENABLE_MENTORSHIP=false`, sensitive `STAGING_PROXY_SECRET`, `STAGING_BACKEND_ORIGIN`). Production `main` and existing settings unchanged. |
+| Render | Free, `main`, `server`, `npm install`, `npm start`, auto-deploy off | Separate Free service `careerpath-v2-staging`, Virginia, Node 22.x, root `server`, build `npm ci --omit=dev`, start `npm start`, health `/api/health`, branch `pathfinder-v2`, auto-deploy off. |
+| Atlas | Separate `CareerPath-Staging` project and AWS M0 replica set, `US_EAST_1` | `careerpath_staging` initialized. Runtime user has `readWrite` on `careerpath_staging` only. Temporary operator/restore users and the single-address operator access-list entry expire. No change to the original Atlas project. |
+
+**Provider and database evidence:**
+
+- Official CLIs authenticated to all three providers. The Vercel project reports Hobby, `client`, Vite, Node 24.x, production `main`, Standard Authentication protection and no configured bypass entries returned. Both the deployment URL and stable branch alias return `302` to `vercel.com/sso-api` anonymously for `/`, `/tree`, `/api/ready` and `/api/health`; Vercel sign-in is required.
+- Render Billing showed 8.15/750 Free instance-hours, 24 MB/5 GB included bandwidth and 0/500 included pipeline minutes used, with no payment method. These figures are a point-in-time workspace check.
+- The separate `careerpath-v2-staging` Render service is Free, Virginia, root `server`, branch `pathfinder-v2`, auto-deploy off. Origin: `https://careerpath-v2-staging.onrender.com`. Vercel confirms four staging branch Preview settings, including a sensitive proxy credential. Atlas has two Render egress entries, one expiring operator entry and no `0.0.0.0/0`. The first Render start failed closed while secrets were being configured. Sanitized staging logs show Node 22.x startup, `db_connected` and `server_started`; inspected logs contained no credential-pattern markers.
+- The Atlas index dry run reported 11 missing indexes; apply created all 11. Repeat verification reported zero missing and transaction support. The bootstrap initially stopped partway; the idempotent retry reused one fixture and created the other 59. A database read confirmed **60 nodes, four roots, 56 children, zero dangling parent references**, and zero users, sessions, reports or mentors. No production records were copied. The operator used the Atlas-provided TLS replica-set seed list because local Node SRV resolution failed.
+- Backup/restore **passed** using checksum-verified MongoDB Database Tools 100.20.1. An in-memory gzip archive was restored into the previously empty `careerpath_staging_restore_5f` database with separate expiring, database-scoped credentials. Source and restore matched on node IDs and parent links, all 16 index definitions (including collection `_id` indexes), and zero users, sessions, reports and mentors. A repeat bootstrap created no additional nodes.
+
+**Working staging frontend (protected):**
+https://minnor-project-career-guiding-pla-git-a9aef6-saif8839s-projects.vercel.app
+Deployment URL: https://minnor-project-career-guiding-platform-hdi3ff0fm.vercel.app
+Both require an authorized Vercel account sign-in. The backend origin is not a browser entry point.
 
 The supplied `minnor-project-career-guiding-platform.onrender.com` and
 `minnor-project-career-guiding-platf.vercel.app` are existing deployments, **not staging test targets**.
 Switching the existing backend would send the old frontend to a different API/database and its
 origin would be rejected. That switch requires separate approval. The proxy also rejects the existing backend hostname.
 
-**Approved access control, implemented locally:** `client/vercel.json` routes `/api/*` to the
+**Approved access control, deployed and verified:** `client/vercel.json` routes `/api/*` to the
 [Vercel Node function](../client/api/staging-proxy.mjs) ahead of the SPA fallback. Only the
 `pathfinder-v2` Preview runtime may use it. It builds a fresh upstream header set, forwards
 the app's refresh cookie (not Vercel cookies), preserves CSRF and capability headers and
 does not follow redirects. The upstream deadline is 55 seconds inside a 60-second function.
 The [Render gate](../server/middleware/stagingGate.js) returns 403 before routing for
 unauthorized requests; only exact `GET /api/health` is public. `/api/ready` requires the gate.
-These local checks do **not** establish that Vercel Authentication is enabled or that a Render service is protected.
+Hosted checks confirmed gate denial on the direct backend and Vercel Authentication on both preview
+hostnames. The browser reaches the API only through the same-origin protected proxy; no protection
+bypass was created.
 
-**Secret provisioning (pending authenticated access):** generate 32 random bytes once with
+**Secret provisioning (completed for the staging proxy):** generate 32 random bytes once with
 `crypto.randomBytes(32).toString('hex')` **in memory** in the operator process that writes
 the provider settings. Do not print it, write an env file, pass it as a command-line argument,
 or pull preview secrets into the repository. Set `STAGING_PROXY_SECRET` only on the isolated
@@ -56,15 +80,23 @@ redeploying the protected preview and staging backend before restoring demo acce
 4. Before serving traffic, configure Render with `NODE_ENV=production`, `HOST=0.0.0.0`, staged `MONGO_URI`, new `JWT_SECRET`, exact HTTPS `CLIENT_URL`, `AI_PROVIDER=groq`, server-only `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `ENABLE_MENTORSHIP=false`. Quotas: user **5**, guest **2**, global **20**, window **24 hours**; guest report TTL **7 days**. Keep Secure cookies and rate limiting; leave `TRUSTED_PROXY_IPS` unset. No keep-alive.
 5. Verify anonymous access is denied at the preview branch alias and deployment URL (including `/api/*`). Manually deploy the tested commit to the isolated Render service only. Require public health 200, direct readiness 403 without a credential, and authorized readiness 200 before frontend smoke testing. Manually wake the API before the demo: the client timeout is 40 seconds.
 
-**Hosted results:** no staging requests, dashboard changes, DB initialization, Groq calls, backup or restore performed. Verify anonymous denial at both hosts first, then record synthetic account/session/cookie/CSRF, discovery/Graph/List/skills, report generation/Hindi/restoration/authorization/deletion, scoped pending nodes, quota, mentorship, account deletion, mobile, deep-link refresh and private-cache results. `mongodump`/`mongorestore` were not on PATH; a restore drill needs Database Tools and an isolated restore destination, never the existing hosted DB.
+**Hosted application results (deployed runtime `695f277`):**
 
-**Rollback:** No hosted rollback is needed at this checkpoint. For a subsequent failed staging release, revoke preview access and suspend only the isolated staging backend, or restore its last known-good protected deployment and matching environment. Keep auto-deploy off. Restore data only into a separate isolated verification database; do not promote the preview, change `main`, or roll back the existing sites.
+- **Access and liveness:** anonymous `GET /api/health` 200; direct unauthorized `/api/ready` and `/api/explore` 403; gate-authorized `/api/ready` 200. All checked `/api/*` responses carried `Cache-Control` with `no-store`.
+- **Stored discovery:** explorer roots, stored children, interest catalog, category and interest exploration, skill search and stored skill matching all passed with 200. Mentorship returned the expected disabled 404.
+- **Synthetic authentication/session:** signup 201; missing CSRF header 403; wrong origin 403; refresh cookie carried `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/api/auth`; refresh 200; logout 204; old access token rejected 401; login 200; account deletion 204. No personal data was used.
+- **Limited live Groq:** one live career discovery returned 200 with a scoped pending result; anonymous pending-node access 404 and scoped capability access 200. One live guest career report (2xx, non-fallback) succeeded; without its report capability it returned 404. One Hindi translation returned 200 with Devanagari content; report restoration 200 included the saved Hindi translation; a repeated Hindi request returned 200 from cache without a provider call. A third distinct guest generation returned 429 `AI_QUOTA_EXCEEDED` with positive `Retry-After` before calling Groq. Report deletion 204 and subsequent restoration 404 both passed. The key remained server-side and was never printed.
+- **Real-browser diagnosis and fix:** Chrome console/network and Render logs showed 400 responses for `/api/nodes`, `/api/explore/interests`, `/api/explore?category=education...` and `/api/auth/refresh`; Express returned `VALIDATION_ERROR` `Unexpected query parameter.` The legacy Vercel `rewrites` destination did not preserve the proxy path mapping correctly through the deployed function. Commit `695f277` replaced it with explicit `routes` (filesystem first, regexp API capture to `/api/staging-proxy?__apiPath=$1`, then SPA fallback) and updated the regression test. A new protected Preview and pinned Render deployment were made from that SHA.
+- **Real-browser passed after fix:** in signed-in Chrome on the protected alias, Graph view rendered the career graph, List view removed the graph and displayed stored `10th Class`, and switching back restored the graph controls. Browser-origin `/api/nodes` and `/api/explore?category=education` both returned 200 with `no-store`. A 390×844 mobile viewport check rendered stored fixtures, exposed the mobile navigation button, and had no horizontal overflow (382px layout width inside the 390px frame). A synthetic browser signup displayed the signed-in home, a hard reload restored the authenticated session, and the synthetic account was deleted with 204. Anonymous requests to the current deployment URL and stable alias were redirected to Vercel sign-in.
+- **Free-tier operation:** auto-deploy stays off, no paid add-on or keep-alive was configured. Manually wake the staging API before a demo; Render Free cold starts can exceed the client's 40-second timeout.
+
+**Rollback:** The protected staging release is live. If it fails or must be withdrawn, revoke preview access and suspend only the isolated staging backend, or redeploy the last known-good verified commit (`695f277`) with matching environment settings. Do not roll back to the earlier preview build with the routing defect. Keep auto-deploy off. Restore data only into a separate isolated verification database; do not promote the preview, change `main`, or alter the existing production sites.
 
 ---
 
 ## Historical Phase 5F.1 preparation
 
-The following is the original preflight record. Use the deployment record above for current targets, gates and verification status.
+The following is the original preflight record. Statements below about pending deployments, tools or hosted checks predate the deployment record above and are historical only.
 
 Date: 2026-03-13
 Branch: `pathfinder-v2`

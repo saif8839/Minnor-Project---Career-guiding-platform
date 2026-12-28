@@ -11,10 +11,10 @@
 
 - [x] Local baseline `ba9e4d4`, `pathfinder-v2`; GitHub push permission verified. Server 126/126, client 105/105, client lint/build and diff check passed.
 - [x] Staging gate approved and implemented locally. Tests exercise anonymous rejection, the liveness exception, credential replacement, cookie/capability forwarding, fail-closed configuration, CSRF and rate limiting. Vite build checked for gate material.
-- [ ] Before push: verify Hobby Preview protection, branch-scoped environment, isolated Render Free capacity and provisioning of the staging-only credential.
-- [ ] Verify restricted Atlas `careerpath_staging`, transactions, indexes, seeded relationships and an isolated restore drill.
-- [ ] Record pushed SHA and actual staging URLs. Verify health and authorized readiness return 200; verify anonymous access is denied to preview and private API paths.
-- [ ] Complete hosted browser/HTTP smoke and record evidence in the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md). **Staging not ready; production release decision unchanged.**
+- [x] Verified Hobby Preview protection, four branch-scoped Preview variables, isolated Render Free service (auto-deploy off) and server-side staging proxy credential.
+- [x] Atlas M0 `careerpath_staging`: checked transaction support, 11 required secondary indexes, 60 fixtures and all parent links. Restored to `careerpath_staging_restore_5f`; the fixture graph and all 16 index definitions matched.
+- [x] Pushed `pathfinder-v2`; deployed runtime `695f277e24baa030ada86f278584ebc31a183994` to both hosts. Protected frontend: `https://minnor-project-career-guiding-pla-git-a9aef6-saif8839s-projects.vercel.app`. Public health 200, authorized readiness 200, anonymous preview requests redirect to Vercel sign-in, direct unauthorized API requests 403.
+- [x] Completed hosted browser/HTTP checks (including real Chrome Graph/List, mobile 390×844, session reload restore, scoped discovery, live Groq report/Hindi/cache/quota, deletion and `no-store`) and recorded evidence in the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md). **Staging ready for controlled protected demo; production release decision remains NO-GO.**
 
 ## 1. Release decision and sign-off
 
