@@ -8,7 +8,7 @@
 
 ## Controlled staging (Phase 5F, 2026-12-27)
 
-Use the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md#deployment-record--2026-12-27) for the INR 0 staging runbook, current evidence and rollback. Production remains on `main`. The staging targets are a protected Vercel branch preview, a separate Render Free backend and Atlas M0 `careerpath_staging`. The existing production URLs are not staging substitutes. Confirm access control on the direct API and protection on the preview before publishing; hosted verification is pending.
+Use the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md) for the INR 0 staging runbook, secret provisioning and rollback. Production remains on `main`. The staging targets are a protected Vercel branch preview, a separate Render Free backend and Atlas M0 `careerpath_staging`. Set `STAGING_PROXY_SECRET` only in both staging runtime environments and `STAGING_BACKEND_ORIGIN` only in the branch preview. Confirm access control on the direct API and protection on the preview before publishing; hosted verification is pending.
 
 ## 1. Recommended architecture
 

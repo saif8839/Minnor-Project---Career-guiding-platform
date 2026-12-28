@@ -1,11 +1,11 @@
 # Phase 5F — CareerPath 2.0 controlled staging
 
-## Deployment record — 2026-12-27
+## Deployment record — 2026-12-28
 
 **Verdict: blocked before push.** No working staging URL or hosted test result yet.
-`pathfinder-v2` started at `ba9e4d4`. GitHub authenticated with repository push permission;
+`pathfinder-v2` started at `ba9e4d4`; local preparation commit `ae0e505`. GitHub authenticated with repository push permission;
 the only remote branch returned by the check for `main` and `pathfinder-v2` was `main`.
-Local regression: **126 server + 105 client tests passed**, zero failures or skips.
+Local regression: **128 server + 108 client = 236 passed**, zero failures or skips, including the 231-test baseline and five gate tests. A loopback proxy-to-Express smoke returned public health 200, unauthorized direct readiness 403, and the app's expected mentorship-disabled 404 through the authorized proxy. A production Vite build with an ephemeral canary credential contained neither the credential nor the server-only gate identifiers.
 Client lint, build (`VITE_API_URL=/api`, `VITE_ENABLE_MENTORSHIP=false`) and `git diff --check` passed.
 Local Node was v25.6.0; these results do not verify either hosted runtime.
 
@@ -18,18 +18,27 @@ Local Node was v25.6.0; these results do not verify either hosted runtime.
 The supplied `minnor-project-career-guiding-platform.onrender.com` and
 `minnor-project-career-guiding-platf.vercel.app` are existing deployments, **not staging test targets**.
 Switching the existing backend would send the old frontend to a different API/database and its
-origin would be rejected. That switch requires separate approval. Keep the rewrite placeholder
-until a staging origin is confirmed; do not push or deploy the placeholder.
+origin would be rejected. That switch requires separate approval. The proxy also rejects the existing backend hostname.
 
-**Access decision awaiting approval:** Vercel Authentication can protect previews on Hobby.
-[Render web-service inbound IP restrictions](https://render.com/docs/inbound-ip-rules) require a paid plan.
-Proposed free alternative: after Vercel authenticates the visitor, a server-side preview proxy
-overwrites a dedicated upstream credential header and sends it only to the fixed staging backend.
-Express rejects missing/incorrect credentials before application routes; only the minimal
-`GET /api/health` liveness response is public for Render. Gate `/api/ready` as well.
-Store the random credential in branch-scoped Vercel and staging Render secret settings, never
-in `VITE_*`, Git, logs, or a browser response. Missing configuration must fail closed. Retain
-the existing session, CSRF, quota and rate-limit checks. This design is **not implemented**.
+**Approved access control, implemented locally:** `client/vercel.json` routes `/api/*` to the
+[Vercel Node function](../client/api/staging-proxy.mjs) ahead of the SPA fallback. Only the
+`pathfinder-v2` Preview runtime may use it. It builds a fresh upstream header set, forwards
+the app's refresh cookie (not Vercel cookies), preserves CSRF and capability headers and
+does not follow redirects. The upstream deadline is 55 seconds inside a 60-second function.
+The [Render gate](../server/middleware/stagingGate.js) returns 403 before routing for
+unauthorized requests; only exact `GET /api/health` is public. `/api/ready` requires the gate.
+These local checks do **not** establish that Vercel Authentication is enabled or that a Render service is protected.
+
+**Secret provisioning (pending authenticated access):** generate 32 random bytes once with
+`crypto.randomBytes(32).toString('hex')` **in memory** in the operator process that writes
+the provider settings. Do not print it, write an env file, pass it as a command-line argument,
+or pull preview secrets into the repository. Set `STAGING_PROXY_SECRET` only on the isolated
+Render service and on the existing Vercel project's `pathfinder-v2` Preview branch. On that same
+Preview branch set `STAGING_BACKEND_ORIGIN` to the exact HTTPS origin of the isolated Render
+service (no path or trailing slash). Expose Vercel system env metadata for preview/branch
+identification. An absent secret stops Render staging startup; incomplete proxy settings return
+503 without contacting Render. Rotate by suspending staging, replacing both settings, and
+redeploying the protected preview and staging backend before restoring demo access.
 
 **Resume after official provider login:**
 
@@ -45,7 +54,7 @@ the existing session, CSRF, quota and rate-limit checks. This design is **not im
    ```
    A fresh DB can report missing indexes on the first dry run. Stop on a target mismatch, transaction failure or duplicate conflicts. Verify final index readiness, 60 fixture nodes (4 roots, 56 children on a fresh DB), every parent reference, and no seeded users, reports or mentors.
 4. Before serving traffic, configure Render with `NODE_ENV=production`, `HOST=0.0.0.0`, staged `MONGO_URI`, new `JWT_SECRET`, exact HTTPS `CLIENT_URL`, `AI_PROVIDER=groq`, server-only `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `ENABLE_MENTORSHIP=false`. Quotas: user **5**, guest **2**, global **20**, window **24 hours**; guest report TTL **7 days**. Keep Secure cookies and rate limiting; leave `TRUSTED_PROXY_IPS` unset. No keep-alive.
-5. Finalize the rewrite for the selected staging service and approved access control. Manually deploy the tested commit. Require HTTP 200 for health and authorized readiness before frontend testing. Manually wake the API before the demo: the client timeout is 40 seconds.
+5. Verify anonymous access is denied at the preview branch alias and deployment URL (including `/api/*`). Manually deploy the tested commit to the isolated Render service only. Require public health 200, direct readiness 403 without a credential, and authorized readiness 200 before frontend smoke testing. Manually wake the API before the demo: the client timeout is 40 seconds.
 
 **Hosted results:** no staging requests, dashboard changes, DB initialization, Groq calls, backup or restore performed. Verify anonymous denial at both hosts first, then record synthetic account/session/cookie/CSRF, discovery/Graph/List/skills, report generation/Hindi/restoration/authorization/deletion, scoped pending nodes, quota, mentorship, account deletion, mobile, deep-link refresh and private-cache results. `mongodump`/`mongorestore` were not on PATH; a restore drill needs Database Tools and an isolated restore destination, never the existing hosted DB.
 

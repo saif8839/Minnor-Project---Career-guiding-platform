@@ -4,6 +4,7 @@ const { isIP } = require('node:net');
 const helmet = require('helmet');
 const cors = require('cors');
 const { createLimit } = require('./middleware/rateLimits');
+const { installStagingGate } = require('./middleware/stagingGate');
 const { ValidationError } = require('./utils/validation');
 const { createGenerationCache } = require('./utils/generationCache');
 const { AIRequestError } = require('./utils/aiRequest');
@@ -52,6 +53,13 @@ function requestLogger(req, res, next) {
 function createApp(env = process.env) {
   const app = express();
   app.disable('x-powered-by');
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store, private');
+    res.set('Pragma', 'no-cache');
+    res.vary('Authorization, Cookie, X-Report-Token, X-Node-Access, Origin');
+    next();
+  });
+  installStagingGate(app, env);
   app.use(requestLogger);
   if (env.TRUSTED_PROXY_IPS) {
     const ips = env.TRUSTED_PROXY_IPS.split(',').map(ip => ip.trim());
@@ -95,13 +103,6 @@ function createApp(env = process.env) {
     } catch {
       return res.status(503).json({ ok: false, status: 'not_ready' });
     }
-  });
-  // Private/authenticated API responses must never be stored by shared caches.
-  app.use('/api', (_req, res, next) => {
-    res.set('Cache-Control', 'no-store, private');
-    res.set('Pragma', 'no-cache');
-    res.set('Vary', 'Authorization, Cookie, X-Report-Token, X-Node-Access, Origin');
-    next();
   });
   app.use('/api', createLimit('API', env.API_RATE_LIMIT, 180, 1));
   app.use('/api/auth', createLimit('authentication', env.AUTH_RATE_LIMIT, 40, 15));

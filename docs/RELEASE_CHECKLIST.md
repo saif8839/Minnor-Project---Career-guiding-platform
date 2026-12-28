@@ -10,7 +10,8 @@
 ## Phase 5F controlled staging gate (2026-12-27)
 
 - [x] Local baseline `ba9e4d4`, `pathfinder-v2`; GitHub push permission verified. Server 126/126, client 105/105, client lint/build and diff check passed.
-- [ ] Before push: verify Hobby Preview protection, branch-scoped environment, isolated Render Free capacity and approved direct-backend protection.
+- [x] Staging gate approved and implemented locally. Tests exercise anonymous rejection, the liveness exception, credential replacement, cookie/capability forwarding, fail-closed configuration, CSRF and rate limiting. Vite build checked for gate material.
+- [ ] Before push: verify Hobby Preview protection, branch-scoped environment, isolated Render Free capacity and provisioning of the staging-only credential.
 - [ ] Verify restricted Atlas `careerpath_staging`, transactions, indexes, seeded relationships and an isolated restore drill.
 - [ ] Record pushed SHA and actual staging URLs. Verify health and authorized readiness return 200; verify anonymous access is denied to preview and private API paths.
 - [ ] Complete hosted browser/HTTP smoke and record evidence in the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md). **Staging not ready; production release decision unchanged.**
