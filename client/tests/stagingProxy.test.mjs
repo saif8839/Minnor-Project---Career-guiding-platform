@@ -51,7 +51,11 @@ test('fixed upstream gets only app credentials; browser gets app cookies/capabil
       'x-node-access': 'scoped', 'retry-after': '10', 'cache-control': 'public',
     } });
   });
-  const destination = routes.rewrites[0].destination.replace(':path*', 'auth%2Frefresh');
+  const [, apiRoute, spaRoute] = routes.routes;
+  const path = '/api/auth/refresh';
+  assert.match(path, new RegExp(apiRoute.src));
+  assert.equal(spaRoute.dest, '/index.html');
+  const destination = path.replace(new RegExp(apiRoute.src), apiRoute.dest);
   for (const route of ['/api/auth/refresh', destination]) {
     const result = await handler.fetch(new Request(preview + route, {
       method: 'POST', body: '{}', headers: {

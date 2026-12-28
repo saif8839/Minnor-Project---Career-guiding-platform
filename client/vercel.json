@@ -6,14 +6,15 @@
   "functions": {
     "api/staging-proxy.mjs": { "maxDuration": 60 }
   },
-  "rewrites": [
+  "routes": [
+    { "handle": "filesystem" },
     {
-      "source": "/api/:path*",
-      "destination": "/api/staging-proxy?__apiPath=:path*"
+      "src": "/api(?:/(.*))?$",
+      "dest": "/api/staging-proxy?__apiPath=$1"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "src": "/.*",
+      "dest": "/index.html"
     }
   ]
 }
