@@ -2,7 +2,9 @@
 
 ## Deployment record — 2026-12-28
 
-**Verdict: Phase 5F complete — controlled, protected staging is ready at ₹0/month; production remains NO-GO.**
+**Verdict: Phase 5F complete — controlled staging is ready at ₹0/month; production remains NO-GO.**
+The staging frontend was later opened for public demonstration at the owner's direction on 2026-12-29; the
+isolated backend gate, exact-origin checks, quotas and rate limits remain in force (see "Public demo access" below).
 `pathfinder-v2` started at `ba9e4d4`; preparation commit `ae0e505`, staging gate `d38ded7`,
 manual-only branch deployment `d0e5332`, routing fix `695f277`.
 Vercel rejects branch-specific environment settings before the Git branch exists. The project-root
@@ -20,7 +22,7 @@ gate identifiers. Local Node was v25.6.0; hosted runtime evidence below covers R
 
 | Target | Existing settings (owner-confirmed) | Staging decision / verified result |
 | --- | --- | --- |
-| Vercel | Hobby, production `main`, `client`, Vite, `dist`, Node 24.x, existing `VITE_API_URL` | Same project, manual protected `pathfinder-v2` Preview. Four branch-scoped Preview settings (`VITE_API_URL=/api`, `VITE_ENABLE_MENTORSHIP=false`, sensitive `STAGING_PROXY_SECRET`, `STAGING_BACKEND_ORIGIN`). Production `main` and existing settings unchanged. |
+| Vercel | Hobby, production `main`, `client`, Vite, `dist`, Node 24.x, existing `VITE_API_URL` | Same project, manual `pathfinder-v2` Preview. Four branch-scoped Preview settings (`VITE_API_URL=/api`, `VITE_ENABLE_MENTORSHIP=false`, sensitive `STAGING_PROXY_SECRET`, `STAGING_BACKEND_ORIGIN`). Production `main` and existing settings unchanged. Vercel Authentication was enabled during initial verification and disabled project-wide on 2026-12-29 at owner direction so the staging link opens publicly; see "Public demo access". |
 | Render | Free, `main`, `server`, `npm install`, `npm start`, auto-deploy off | Separate Free service `careerpath-v2-staging`, Virginia, Node 22.x, root `server`, build `npm ci --omit=dev`, start `npm start`, health `/api/health`, branch `pathfinder-v2`, auto-deploy off. |
 | Atlas | Separate `CareerPath-Staging` project and AWS M0 replica set, `US_EAST_1` | `careerpath_staging` initialized. Runtime user has `readWrite` on `careerpath_staging` only. Temporary operator/restore users and the single-address operator access-list entry expire. No change to the original Atlas project. |
 
@@ -32,14 +34,14 @@ gate identifiers. Local Node was v25.6.0; hosted runtime evidence below covers R
 - The Atlas index dry run reported 11 missing indexes; apply created all 11. Repeat verification reported zero missing and transaction support. The bootstrap initially stopped partway; the idempotent retry reused one fixture and created the other 59. A database read confirmed **60 nodes, four roots, 56 children, zero dangling parent references**, and zero users, sessions, reports or mentors. No production records were copied. The operator used the Atlas-provided TLS replica-set seed list because local Node SRV resolution failed.
 - Backup/restore **passed** using checksum-verified MongoDB Database Tools 100.20.1. An in-memory gzip archive was restored into the previously empty `careerpath_staging_restore_5f` database with separate expiring, database-scoped credentials. Source and restore matched on node IDs and parent links, all 16 index definitions (including collection `_id` indexes), and zero users, sessions, reports and mentors. A repeat bootstrap created no additional nodes.
 
-**Working staging frontend (protected):**
+**Working staging frontend (now public for demo):**
 https://careerpath-v2.vercel.app
 Branch alias: https://minnor-project-career-guiding-pla-git-a9aef6-saif8839s-projects.vercel.app
 Deployment URL: https://minnor-project-career-guiding-platform-hdi3ff0fm.vercel.app
-Use `https://careerpath-v2.vercel.app`; it is the configured app origin. All preview hostnames require
-an authorized Vercel account sign-in. The backend origin is not a browser entry point. The longer
-branch alias and deployment URL still serve the protected preview, but state-changing requests are
-checked against the short alias origin.
+Use `https://careerpath-v2.vercel.app`; it is the configured app origin. Since 2026-12-29 these
+preview hostnames open without a Vercel login, so the link can be shared for demonstration. The backend
+origin is not a browser entry point. State-changing requests are still checked against the short alias
+origin.
 
 **Follow-up after demo feedback (2026-12-28):** the user-facing staging origin was shortened to the
 protected `careerpath-v2.vercel.app` alias, which points to the same deployment
@@ -51,7 +53,36 @@ counters in `careerpath_staging` were cleared (synthetic staging data only), the
 service was redeployed at pinned `82c943a` (documentation-only descendant of `695f277`), the
 non-AI hosted smoke passed on the new origin, and one live guest node generation returned 200 with
 4 generated children. Anonymous `/`, `/tree`, `/api/ready` and `/api/health` on the new alias return
-`302` to `vercel.com/sso-api`. Vercel Authentication and the Render gate are unchanged.
+`302` to `vercel.com/sso-api` at that time. Vercel Authentication was still enabled then; the Render
+gate was unchanged.
+
+**Public demo access (2026-12-29, owner direction):** opening the staging link on a phone showed
+Vercel's login page. The owner directed that anybody be able to open the staging site publicly to
+demonstrate it. Project `ssoProtection` was therefore set to `null` via the Vercel API (no bypass
+token or other protection exception was created); the change applies project-wide on this Hobby
+project. Verified signed-out results:
+
+- `https://careerpath-v2.vercel.app/` and `/tree` return `200` (and `/api/health`, `/api/ready`,
+  `/api/nodes`, `/api/explore?category=education` return `200` with `private, no-store` through the
+  proxy). The branch alias and deployment URL open without sign-in as well.
+- The direct Render origin still returns `403` for `/api/ready` without the proxy credential; only
+  exact `GET /api/health` is public on that host. The browser reaches the API only through the
+  same-origin proxy, which forwards using the server-only `STAGING_PROXY_SECRET`.
+- Exact-origin CORS/CSRF checks remain restricted to `https://careerpath-v2.vercel.app`; use that
+  short alias, not the longer preview hostnames, for sign-in and AI actions.
+- Production domain `https://minnor-project-career-guiding-platf.vercel.app/` returns `200` as before
+  and its `main` deployment was not redeployed. As a project-wide Vercel setting, the production
+  deployment's auto-generated `*.vercel.app` URL is also no longer behind Vercel Authentication; it
+  serves the same existing production app.
+- Guest quota was raised from 15 to **40** (matching global **40**; user **25**, 24-hour window)
+  because all public guests share the backend-observed proxy address, the stale staging `aiusages`
+  counters were cleared, and Render was redeployed pinned at `6a94447` (same app code as `695f277`);
+  the non-AI smoke passed on the new origin.
+
+This staging environment holds synthetic fixture data only and is not a production launch. To
+re-protect it after the demo, restore Vercel `ssoProtection` to
+`{"deploymentType":"all_except_custom_domains"}`, optionally rotate `STAGING_PROXY_SECRET` on both
+hosts, and keep the Render gate and quotas in place.
 
 The supplied `minnor-project-career-guiding-platform.onrender.com` and
 `minnor-project-career-guiding-platf.vercel.app` are existing deployments, **not staging test targets**.
@@ -65,9 +96,10 @@ the app's refresh cookie (not Vercel cookies), preserves CSRF and capability hea
 does not follow redirects. The upstream deadline is 55 seconds inside a 60-second function.
 The [Render gate](../server/middleware/stagingGate.js) returns 403 before routing for
 unauthorized requests; only exact `GET /api/health` is public. `/api/ready` requires the gate.
-Hosted checks confirmed gate denial on the direct backend and Vercel Authentication on both preview
-hostnames. The browser reaches the API only through the same-origin protected proxy; no protection
-bypass was created.
+Initially hosted checks confirmed gate denial on the direct backend and Vercel Authentication on both
+preview hostnames; the preview frontend was made public on 2026-12-29 as recorded above. The browser
+reaches the API only through the same-origin proxy, which remains the only path to the gated backend;
+no protection bypass token was created.
 
 **Secret provisioning (completed for the staging proxy):** generate 32 random bytes once with
 `crypto.randomBytes(32).toString('hex')` **in memory** in the operator process that writes
@@ -320,7 +352,7 @@ Verified against server code (`server/config/runtime.js`, `server/config/databas
 - `AUTH_RATE_LIMIT=20`
 - `AI_RATE_LIMIT=3`
 - `AI_QUOTA_USER_LIMIT=25`
-- `AI_QUOTA_GUEST_LIMIT=15`
+- `AI_QUOTA_GUEST_LIMIT=40`
 - `AI_QUOTA_GLOBAL_LIMIT=40`
 - `AI_QUOTA_WINDOW_HOURS=24`
 - `GUEST_REPORT_TTL_DAYS=7` (conservative staging/demo)

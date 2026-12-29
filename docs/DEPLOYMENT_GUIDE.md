@@ -2,15 +2,15 @@
 
 - **Project:** PathFinder 2.0 (CareerPath UI)
 - **Baseline reviewed:** `pathfinder-v2` at `2efa016f912b7672e0fa69d8f795a07196af3e98`
-- **Document date:** 2026-12-25 (Phase 5F staging addendum 2026-12-28)
-- **Status:** reference runbook, **not yet approved for production execution**. See `docs/PHASE_5D_PRODUCTION_READINESS.md` and `docs/RELEASE_CHECKLIST.md`. The production release decision remains **NO-GO**; complete the blocking privacy, legal, functional and operations items first. Only the separate Phase 5F staging environment is ready for a controlled, protected demo.
-- **Scope:** production documentation and verified hosting facts; Phase 5F staging was deployed and tested on 2026-12-28 without changing production.
+- **Document date:** 2026-12-25 (Phase 5F staging addendum 2026-12-29)
+- **Status:** reference runbook, **not yet approved for production execution**. See `docs/PHASE_5D_PRODUCTION_READINESS.md` and `docs/RELEASE_CHECKLIST.md`. The production release decision remains **NO-GO**; complete the blocking privacy, legal, functional and operations items first. Only the separate Phase 5F staging environment is ready for demonstration; its frontend was made publicly reachable on 2026-12-29 at owner direction.
+- **Scope:** production documentation and verified hosting facts; Phase 5F staging was deployed and tested on 2026-12-28 without changing production. On 2026-12-29 the staging preview's Vercel Authentication was disabled for public demo access; the backend gate, origin checks and quotas remain.
 
-## Controlled staging (Phase 5F, verified 2026-12-28)
+## Controlled staging (Phase 5F, verified 2026-12-28; public demo access 2026-12-29)
 
 Use the [Phase 5F deployment record](PHASE_5F_FREE_HOSTING_DEPLOYMENT.md) for the ₹0 staging runbook, secret provisioning, hosted evidence and rollback. Production remains on `main` and its deployments were not changed. The verified staging stack is:
-- **Protected frontend:** https://careerpath-v2.vercel.app (Vercel Authentication; authorized account required). This short alias is the configured app origin (`CLIENT_URL`); use it rather than the longer auto-generated branch alias.
-- **API:** isolated Render Free service behind the preview proxy, with `STAGING_PROXY_SECRET` only in the Vercel function and Render; public only `GET /api/health`.
+- **Frontend:** https://careerpath-v2.vercel.app — open publicly for demonstration since 2026-12-29 (no Vercel login). This short alias is the configured app origin (`CLIENT_URL`); use it rather than the longer auto-generated branch alias. To re-protect it after the demo, see the Phase 5F record.
+- **API:** isolated Render Free service behind the preview proxy, with `STAGING_PROXY_SECRET` only in the Vercel function and Render; public only `GET /api/health` on the direct backend origin, which returns 403 to unauthenticated requests.
 - **Database:** separate Atlas M0 `careerpath_staging`, career fixtures only, transaction/index checks passed and restore drill passed into `careerpath_staging_restore_5f`.
 
 Keep `auto-deploy` off and wake the API manually before a demo; Free instances sleep and cold starts can exceed the client's 40-second timeout. Do not add paid services, automated keep-alives, production data, real user data or merge this preview into `main`.
